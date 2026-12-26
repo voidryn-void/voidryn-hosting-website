@@ -1,0 +1,97 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  background: #050805;
+  color: #eaffea;
+  font-family: Arial, sans-serif;
+  min-height: 100vh;
+}
+
+header {
+  padding: 30px 15px;
+  text-align: center;
+  border-bottom: 1px solid #153d1c;
+  background: #080d08;
+}
+
+header h1 {
+  font-size: 32px;
+  letter-spacing: 3px;
+  color: #39ff14;
+}
+
+header h1 span {
+  color: white;
+}
+
+header p {
+  margin-top: 10px;
+  color: #91a891;
+  letter-spacing: 4px;
+  font-size: 11px;
+}
+
+.hero {
+  text-align: center;
+  padding: 100px 20px;
+}
+
+.hero h2 {
+  font-size: 35px;
+  color: #39ff14;
+  margin-bottom: 20px;
+}
+
+.hero p {
+  color: #a4b5a4;
+  margin-bottom: 30px;
+}
+
+button {
+  background: #39ff14;
+  color: #000;
+  border: none;
+  padding: 15px 35px;
+  font-weight: bold;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+button:hover {
+  background: white;
+}
+
+.features {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 20px;
+  padding: 30px;
+  max-width: 1000px;
+  margin: auto;
+}
+
+.features div {
+  background: #0c160c;
+  border: 1px solid #1c5420;
+  padding: 30px 15px;
+  text-align: center;
+  border-radius: 10px;
+  color: #39ff14;
+}
+
+#message {
+  text-align: center;
+  padding: 20px;
+  color: #39ff14;
+}
+
+footer {
+  text-align: center;
+  padding: 25px;
+  color: #718171;
+  border-top: 1px solid #153d1c;
+}
