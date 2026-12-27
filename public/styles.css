@@ -1,214 +1,158 @@
 
-const config = window.VOIDRYN_CONFIG;
-
-let supabaseClient = null;
-
-if (config && config.SUPABASE_URL &&
-    config.SUPABASE_ANON_KEY && window.supabase) {
-  supabaseClient = window.supabase.createClient(
-    config.SUPABASE_URL,
-    config.SUPABASE_ANON_KEY
-  );
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
 }
 
-const message = document.getElementById("message");
-
-function showLogin() {
-  if (!supabaseClient) {
-    message.textContent = "Check config.js and refresh.";
-    return;
-  }
-
-  message.innerHTML = `
-    <div class="auth-box">
-      <h2>VOIDRYN ACCOUNT</h2>
-      <input id="email" type="email" placeholder="Email">
-      <input id="password" type="password" placeholder="Password">
-      <button id="signupBtn">CREATE ACCOUNT</button>
-      <button id="loginBtn">LOGIN</button>
-      <p id="authStatus"></p>
-    </div>
-  `;
-
-  document.getElementById("signupBtn").onclick = signUp;
-  document.getElementById("loginBtn").onclick = signIn;
+body {
+  background: #050805;
+  color: #eaffea;
+  font-family: Arial, sans-serif;
+  min-height: 100vh;
 }
 
-async function signUp() {
-  const email = document.getElementById("email").value.trim();
-  const password = document.getElementById("password").value;
-  const status = document.getElementById("authStatus");
-
-  if (!email || password.length < 8) {
-    status.textContent = "Enter email and password (minimum 8 characters).";
-    return;
-  }
-
-  status.textContent = "Creating account...";
-
-  const { error } = await supabaseClient.auth.signUp({
-    email,
-    password
-  });
-
-  status.textContent = error
-    ? error.message
-    : "Signup request sent. Check your email if confirmation is enabled.";
+header {
+  padding: 28px 16px;
+  text-align: center;
+  border-bottom: 1px solid #173d17;
 }
 
-async function signIn() {
-  const email = document.getElementById("email").value.trim();
-  const password = document.getElementById("password").value;
-  const status = document.getElementById("authStatus");
-
-  status.textContent = "Signing in...";
-
-  const { data, error } =
-    await supabaseClient.auth.signInWithPassword({
-      email,
-      password
-    });
-
-  if (error) {
-    status.textContent = error.message;
-    return;
-  }
-
-  showDashboard(data.user);
+header h1 {
+  font-size: 30px;
+  letter-spacing: 2px;
+  color: white;
 }
 
-async function signOut() {
-  await supabaseClient.auth.signOut();
-  showLogin();
+header h1 span {
+  color: #39ff14;
 }
 
-async function showDashboard(user) {
-  message.innerHTML = `
-    <h2>VOIDRYN DASHBOARD</h2>
-    <p>Welcome to your hosting dashboard.</p>
-    <p id="userEmail"></p>
-
-    <h3>Create New Project</h3>
-
-    <input id="projectName" placeholder="Project name">
-
-    <select id="projectType">
-      <option value="website">Website</option>
-      <option value="python">Python</option>
-      <option value="node">Node.js</option>
-      <option value="telegram">Telegram Bot</option>
-      <option value="discord">Discord Bot</option>
-    </select>
-
-    <input id="repoUrl" placeholder="GitHub repository URL (optional)">
-
-    <button id="createProjectBtn">CREATE PROJECT</button>
-    <button id="logoutBtn">LOGOUT</button>
-
-    <p id="projectStatus"></p>
-    <h3>MY PROJECTS</h3>
-    <div id="projectList">Loading projects...</div>
-  `;
-
-  document.getElementById("userEmail").textContent =
-    user.email || "";
-
-  document.getElementById("createProjectBtn").onclick =
-    () => createProject(user);
-
-  document.getElementById("logoutBtn").onclick = signOut;
-
-  await loadProjects(user);
+header p {
+  margin-top: 10px;
+  color: #8ca88c;
+  font-size: 12px;
+  letter-spacing: 3px;
 }
 
-async function createProject(user) {
-  const name = document.getElementById("projectName").value.trim();
-  const type = document.getElementById("projectType").value;
-  const repoUrl = document.getElementById("repoUrl").value.trim();
-  const status = document.getElementById("projectStatus");
-
-  if (!name) {
-    status.textContent = "Enter a project name.";
-    return;
-  }
-
-  if (repoUrl && !/^https:\/\/github\.com\/[^/]+\/[^/]+\/?$/.test(repoUrl)) {
-    status.textContent = "Enter a valid GitHub repository URL.";
-    return;
-  }
-
-  status.textContent = "Creating project...";
-
-  const { error } = await supabaseClient
-    .from("projects")
-    .insert({
-      user_id: user.id,
-      name,
-      type,
-      repo_url: repoUrl || null
-    });
-
-  if (error) {
-    status.textContent = error.message;
-    return;
-  }
-
-  status.textContent = "Project record created!";
-  document.getElementById("projectName").value = "";
-  document.getElementById("repoUrl").value = "";
-
-  await loadProjects(user);
+main {
+  width: 92%;
+  max-width: 950px;
+  margin: 35px auto;
 }
 
-async function loadProjects(user) {
-  const list = document.getElementById("projectList");
-  list.textContent = "Loading...";
-
-  const { data, error } = await supabaseClient
-    .from("projects")
-    .select("id, name, type, status, created_at")
-    .eq("user_id", user.id)
-    .order("created_at", { ascending: false });
-
-  if (error) {
-    list.textContent = error.message;
-    return;
-  }
-
-  if (!data.length) {
-    list.textContent = "No projects yet.";
-    return;
-  }
-
-  list.replaceChildren();
-
-  data.forEach(project => {
-    const card = document.createElement("div");
-    card.style.cssText =
-      "padding:14px;margin:12px 0;border:1px solid #245324;border-radius:8px;";
-
-    const title = document.createElement("h3");
-    title.textContent = project.name;
-
-    const details = document.createElement("p");
-    details.textContent =
-      project.type + " • " + project.status;
-
-    card.append(title, details);
-    list.appendChild(card);
-  });
+.hero {
+  text-align: center;
+  padding: 45px 15px;
+  border: 1px solid #245324;
+  border-radius: 14px;
+  background: #091109;
 }
 
-async function checkSession() {
-  if (!supabaseClient) return;
-
-  const { data } = await supabaseClient.auth.getSession();
-
-  if (data.session) {
-    await showDashboard(data.session.user);
-  }
+.hero h2 {
+  color: #39ff14;
+  margin-bottom: 14px;
 }
 
-checkSession();
+.hero p {
+  color: #a8b8a8;
+  margin-bottom: 25px;
+}
 
-console.log("VOIDRYN HOSTING loaded.");
+button {
+  background: #39ff14;
+  color: #001000;
+  border: none;
+  padding: 13px 22px;
+  border-radius: 7px;
+  font-weight: bold;
+  cursor: pointer;
+  margin: 6px;
+}
+
+button:hover {
+  background: #24d900;
+}
+
+.features {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 14px;
+  margin-top: 25px;
+}
+
+.features div {
+  background: #0b150b;
+  border: 1px solid #245324;
+  padding: 22px 12px;
+  text-align: center;
+  border-radius: 10px;
+  color: #39ff14;
+}
+
+#message {
+  margin-top: 25px;
+  padding: 20px;
+  background: #091109;
+  border: 1px solid #245324;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+
+#message h2 {
+  color: #39ff14;
+  margin-bottom: 15px;
+}
+
+#message p {
+  margin: 12px 0;
+  color: #b8cbb8;
+}
+
+.auth-box {
+  max-width: 420px;
+  margin: auto;
+  text-align: center;
+}
+
+input, select {
+  display: block;
+  width: 100%;
+  padding: 14px;
+  margin: 12px 0;
+  background: #030603;
+  color: #39ff14;
+  border: 1px solid #245324;
+  border-radius: 7px;
+  outline: none;
+}
+
+input:focus, select:focus {
+  border-color: #39ff14;
+}
+
+#projectList > div {
+  padding: 14px;
+  margin: 12px 0;
+  border: 1px solid #245324;
+  border-radius: 8px;
+  background: #071007;
+}
+
+footer {
+  text-align: center;
+  padding: 25px;
+  color: #708070;
+  border-top: 1px solid #173d17;
+  margin-top: 40px;
+}
+
+@media (max-width: 500px) {
+  header h1 {
+    font-size: 23px;
+  }
+
+  .hero {
+    padding: 30px 12px;
+  }
+}
