@@ -7,157 +7,504 @@
   <meta name="theme-color" content="#050805">
   <title>VOIDRYN HOSTING | Cloud Platform</title>
   <link rel="stylesheet" href="styles.css">
+
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: #030503;
+      color: white;
+      font-family: Arial, sans-serif;
+    }
+
+    .vr-home-nav {
+      height: 76px;
+      padding: 0 5%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #050805;
+      border-bottom: 1px solid #294018;
+      position: relative;
+      z-index: 10;
+    }
+
+    .vr-logo {
+      font-size: 24px;
+      font-weight: 900;
+      letter-spacing: 2px;
+    }
+
+    .vr-logo span { color: #8cff00; }
+
+    .vr-nav-links {
+      display: flex;
+      gap: 28px;
+    }
+
+    .vr-nav-links a {
+      color: #ddd;
+      text-decoration: none;
+      font-size: 14px;
+    }
+
+    .vr-nav-links a:hover { color: #8cff00; }
+
+    .vr-nav-login {
+      background: transparent;
+      color: #8cff00;
+      border: 1px solid #8cff00;
+      padding: 12px 24px;
+      border-radius: 30px;
+      cursor: pointer;
+    }
+
+    .vr-hero {
+      min-height: 650px;
+      position: relative;
+      overflow: hidden;
+      isolation: isolate;
+      display: flex;
+      align-items: center;
+      padding: 65px 6%;
+      background:
+        radial-gradient(ellipse at 75% 50%, #24450c 0%, #0a1508 35%, #030503 75%);
+    }
+
+    .vr-hero::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      opacity: .16;
+      background-image:
+        linear-gradient(#8cff00 1px, transparent 1px),
+        linear-gradient(90deg, #8cff00 1px, transparent 1px);
+      background-size: 55px 55px;
+      mask-image: linear-gradient(to right, transparent, black);
+    }
+
+    .vr-hero-content {
+      width: 54%;
+      position: relative;
+      z-index: 3;
+    }
+
+    .vr-tag {
+      display: inline-block;
+      color: #a5ff43;
+      border: 1px solid #6aa52b;
+      background: #14250b;
+      padding: 10px 17px;
+      border-radius: 30px;
+      font-size: 13px;
+      margin-bottom: 25px;
+    }
+
+    .vr-heading {
+      font-size: clamp(48px, 7vw, 88px);
+      line-height: .95;
+      font-weight: 1000;
+      letter-spacing: -3px;
+      margin: 0;
+    }
+
+    .vr-heading span {
+      display: block;
+      color: #8cff00;
+    }
+
+    .vr-subtitle {
+      font-size: 25px;
+      font-weight: bold;
+      margin: 23px 0 15px;
+    }
+
+    .vr-description {
+      color: #d0d0d0;
+      line-height: 1.8;
+      font-size: 16px;
+    }
+
+    .vr-buttons {
+      display: flex;
+      gap: 15px;
+      margin-top: 28px;
+      flex-wrap: wrap;
+    }
+
+    .vr-primary {
+      background: #8cff00;
+      color: #071000;
+      border: 0;
+      border-radius: 30px;
+      padding: 15px 27px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 0 25px #8cff0055;
+    }
+
+    .vr-secondary {
+      color: white;
+      border: 1px solid #8cff00;
+      background: transparent;
+      border-radius: 30px;
+      padding: 14px 24px;
+      text-decoration: none;
+    }
+
+    .vr-stats {
+      display: flex;
+      gap: 35px;
+      margin-top: 48px;
+      flex-wrap: wrap;
+    }
+
+    .vr-stat strong {
+      display: block;
+      font-size: 24px;
+    }
+
+    .vr-stat strong span { color: #8cff00; }
+
+    .vr-stat small {
+      color: #aaa;
+    }
+
+    .vr-character {
+      position: absolute;
+      right: 2%;
+      bottom: 0;
+      height: 96%;
+      width: 49%;
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .vr-character img {
+      height: 100%;
+      max-width: 100%;
+      object-fit: contain;
+      object-position: center bottom;
+      filter: contrast(1.1);
+      mask-image: linear-gradient(to bottom, black 85%, transparent 100%);
+    }
+
+    .vr-character-glow {
+      position: absolute;
+      width: 75%;
+      height: 65%;
+      bottom: 8%;
+      background: #8cff00;
+      opacity: .2;
+      filter: blur(100px);
+      border-radius: 50%;
+      z-index: -1;
+    }
+
+    .vr-section {
+      padding: 85px 6%;
+    }
+
+    .vr-section-title {
+      font-size: 38px;
+      text-align: center;
+      margin: 0 0 12px;
+    }
+
+    .vr-section-title span { color: #8cff00; }
+
+    .vr-section-desc {
+      color: #aaa;
+      text-align: center;
+      margin-bottom: 42px;
+    }
+
+    .vr-services {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+    }
+
+    .vr-service {
+      background: linear-gradient(145deg, #101910, #070b07);
+      border: 1px solid #294018;
+      padding: 28px;
+      border-radius: 15px;
+      transition: .25s;
+    }
+
+    .vr-service:hover {
+      border-color: #8cff00;
+      transform: translateY(-5px);
+      box-shadow: 0 0 25px #8cff001b;
+    }
+
+    .vr-service-icon {
+      color: #8cff00;
+      font-size: 32px;
+      margin-bottom: 15px;
+    }
+
+    .vr-service h3 { margin: 0 0 12px; }
+
+    .vr-service p {
+      color: #aaa;
+      line-height: 1.7;
+      font-size: 14px;
+    }
+
+    .vr-about {
+      background: #080e07;
+      text-align: center;
+      border-top: 1px solid #263b1c;
+    }
+
+    .vr-about p {
+      color: #bbb;
+      line-height: 1.8;
+      max-width: 700px;
+      margin: 20px auto 28px;
+    }
+
+    .vr-footer {
+      padding: 28px 6%;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 15px;
+      color: #999;
+      font-size: 13px;
+      border-top: 1px solid #263b1c;
+    }
+
+    .vr-footer span { color: #8cff00; }
+
+    #message {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 99;
+      overflow-y: auto;
+      background: #000e;
+      padding: 20px;
+      align-items: center;
+      justify-content: center;
+    }
+
+    @media(max-width: 800px) {
+      .vr-nav-links { display: none; }
+
+      .vr-home-nav { padding: 0 5%; }
+
+      .vr-hero {
+        min-height: 680px;
+        padding: 55px 6%;
+        align-items: flex-start;
+      }
+
+      .vr-hero-content {
+        width: 100%;
+      }
+
+      .vr-heading {
+        font-size: clamp(48px, 13vw, 70px);
+      }
+
+      .vr-character {
+        width: 75%;
+        height: 65%;
+        right: -12%;
+        opacity: .55;
+      }
+
+      .vr-character img {
+        max-width: 100%;
+      }
+
+      .vr-hero-content { z-index: 3; }
+
+      .vr-services {
+        grid-template-columns: 1fr;
+      }
+
+      .vr-section { padding: 65px 6%; }
+
+      .vr-stats { gap: 22px; }
+    }
+  </style>
 </head>
+
 <body>
 
-  <div class="bg-glow"></div>
+<header class="vr-home-nav">
+  <div class="vr-logo">V<span>▶</span> VOIDRYN</div>
 
-  <header class="navbar">
-    <a href="#" class="logo">VOIDRYN<span>.</span></a>
+  <nav class="vr-nav-links">
+    <a href="#">Home</a>
+    <a href="#services">Services</a>
+    <a href="#about">About</a>
+    <a href="#support">Support</a>
+  </nav>
 
-    <nav>
-      <a href="#home">Home</a>
-      <a href="#services">Services</a>
-      <a href="#about">About</a>
-    </nav>
+  <button class="vr-nav-login" onclick="openVoidrynLogin()">
+    LOGIN →
+  </button>
+</header>
 
-    <button class="nav-btn" onclick="showLogin()">LOGIN ↗</button>
-  </header>
+<main>
+  <section class="vr-hero">
 
-  <main>
-    <section class="hero" id="home">
-      <div class="hero-content">
-        <div class="status">
-          <span class="pulse"></span>
-          NEXT-GEN CLOUD PLATFORM
-        </div>
+    <div class="vr-hero-content">
+      <div class="vr-tag">⚡ PREMIUM CLOUD HOSTING PLATFORM</div>
 
-        <h1>
-          YOUR PROJECT.<br>
-          <span>YOUR CLOUD.</span>
-        </h1>
+      <h1 class="vr-heading">
+        VOIDRYN
+        <span>HOSTING</span>
+      </h1>
 
-        <p>
-          Deploy, manage and organize your digital projects
-          with the VOIDRYN HOSTING platform.
-        </p>
-
-        <div class="hero-actions">
-          <button class="primary-btn" onclick="showLogin()">
-            GET STARTED <span>↗</span>
-          </button>
-          <a href="#services" class="secondary-btn">EXPLORE SERVICES ↓</a>
-        </div>
-
-        <div class="hero-note">
-          <span>●</span> BUILT FOR DEVELOPERS
-          <span>●</span> ONE CONTROL PANEL
-        </div>
+      <div class="vr-subtitle">
+        Deploy • Manage • Scale
       </div>
 
-      <div class="hero-visual">
-        <div class="terminal">
-          <div class="terminal-top">
-            <div class="terminal-dots">
-              <i></i><i></i><i></i>
-            </div>
-            <span>VOIDRYN TERMINAL</span>
-            <span>● ONLINE</span>
-          </div>
-
-          <div class="terminal-body">
-            <p class="terminal-muted">root@voidryn:~$</p>
-            <p><span class="green">></span> Initializing platform...</p>
-            <p><span class="green">></span> Loading cloud dashboard...</p>
-            <p><span class="green">></span> Checking services...</p>
-            <p class="terminal-success">SYSTEM READY_</p>
-            <div class="terminal-line"></div>
-            <div class="terminal-bottom">
-              <span>VOIDRYN HOSTING</span>
-              <span>v1.0.0</span>
-            </div>
-          </div>
-        </div>
-        <div class="visual-glow"></div>
-      </div>
-    </section>
-
-    <section class="services" id="services">
-      <div class="section-heading">
-        <span>01 / OUR SERVICES</span>
-        <h2>ONE PLATFORM.<br><span>MULTIPLE POSSIBILITIES.</span></h2>
-        <p>Manage your projects from one place.</p>
-      </div>
-
-      <div class="service-grid">
-        <div class="service-card">
-          <span class="service-icon">⌘</span>
-          <h3>Website Hosting</h3>
-          <p>Manage your website projects and deployments.</p>
-          <span class="card-arrow">↗</span>
-        </div>
-
-        <div class="service-card">
-          <span class="service-icon">Py</span>
-          <h3>Python Projects</h3>
-          <p>Organize and manage your Python projects.</p>
-          <span class="card-arrow">↗</span>
-        </div>
-
-        <div class="service-card">
-          <span class="service-icon">JS</span>
-          <h3>Node.js Projects</h3>
-          <p>Manage your Node.js application projects.</p>
-          <span class="card-arrow">↗</span>
-        </div>
-
-        <div class="service-card">
-          <span class="service-icon">✳</span>
-          <h3>Telegram Bots</h3>
-          <p>Keep your Telegram bot projects organized.</p>
-          <span class="card-arrow">↗</span>
-        </div>
-
-        <div class="service-card">
-          <span class="service-icon">◈</span>
-          <h3>Discord Bots</h3>
-          <p>Manage your Discord bot project details.</p>
-          <span class="card-arrow">↗</span>
-        </div>
-
-        <div class="service-card">
-          <span class="service-icon">⌁</span>
-          <h3>Developer Tools</h3>
-          <p>A central place for your development projects.</p>
-          <span class="card-arrow">↗</span>
-        </div>
-      </div>
-    </section>
-
-    <section class="about" id="about">
-      <span>02 / ABOUT VOIDRYN</span>
-      <h2>BUILD SOMETHING<br><span>EXTRAORDINARY.</span></h2>
-      <p>
-        A developer-focused platform designed to bring
-        your projects together in one control panel.
+      <p class="vr-description">
+        Your Projects. Our Cloud.<br>
+        Host Websites, Bots, and More — All in One Place.
       </p>
-      <button class="primary-btn" onclick="showLogin()">
-        OPEN DASHBOARD ↗
-      </button>
-    </section>
 
-    <section id="message"></section>
-  </main>
+      <div class="vr-buttons">
+        <button class="vr-primary" onclick="openVoidrynLogin()">
+          GET STARTED →
+        </button>
 
-  <footer>
-    <a href="#" class="logo">VOIDRYN<span>.</span></a>
-    <p>© 2026 VOIDRYN HOSTING. ALL RIGHTS RESERVED.</p>
-    <span>YOUR PROJECT. YOUR CLOUD.</span>
-  </footer>
+        <a class="vr-secondary" href="#services">
+          EXPLORE SERVICES
+        </a>
+      </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js"></script>
-  <script src="app.js"></script>
+      <div class="vr-stats">
+        <div class="vr-stat">
+          <strong><span>⚡</span> 12+</strong>
+          <small>Active Bots</small>
+        </div>
+
+        <div class="vr-stat">
+          <strong><span>◉</span> Cloud</strong>
+          <small>Project Platform</small>
+        </div>
+
+        <div class="vr-stat">
+          <strong><span>◆</span> 24/7</strong>
+          <small>Online Access</small>
+        </div>
+      </div>
+    </div>
+
+    <div class="vr-character">
+      <div class="vr-character-glow"></div>
+
+      <img
+        src="assets/voidryn-character.jpg"
+        alt="VOIDRYN masked character"
+      >
+    </div>
+
+  </section>
+
+  <section class="vr-section" id="services">
+    <h2 class="vr-section-title">
+      OUR <span>SERVICES</span>
+    </h2>
+
+    <p class="vr-section-desc">
+      Everything you need in one cloud workspace.
+    </p>
+
+    <div class="vr-services">
+
+      <div class="vr-service">
+        <div class="vr-service-icon">▣</div>
+        <h3>Website Hosting</h3>
+        <p>Manage and publish your website projects.</p>
+      </div>
+
+      <div class="vr-service">
+        <div class="vr-service-icon">⌘</div>
+        <h3>Python Projects</h3>
+        <p>Manage your Python application projects.</p>
+      </div>
+
+      <div class="vr-service">
+        <div class="vr-service-icon">◈</div>
+        <h3>Node.js Projects</h3>
+        <p>Organize your Node.js project workspace.</p>
+      </div>
+
+      <div class="vr-service">
+        <div class="vr-service-icon">✈</div>
+        <h3>Telegram Bots</h3>
+        <p>Manage your Telegram bot projects.</p>
+      </div>
+
+      <div class="vr-service">
+        <div class="vr-service-icon">◉</div>
+        <h3>Discord Bots</h3>
+        <p>Keep your Discord projects organized.</p>
+      </div>
+
+      <div class="vr-service">
+        <div class="vr-service-icon">⚙</div>
+        <h3>Developer Tools</h3>
+        <p>A central workspace for your projects.</p>
+      </div>
+
+    </div>
+  </section>
+
+  <section class="vr-section vr-about" id="about">
+    <h2 class="vr-section-title">
+      ABOUT <span>VOIDRYN</span>
+    </h2>
+
+    <p>
+      VOIDRYN HOSTING is a cloud project management platform
+      designed to bring websites, applications and bot projects
+      into one workspace.
+    </p>
+
+    <button class="vr-primary" onclick="openVoidrynLogin()">
+      JOIN THE PLATFORM →
+    </button>
+  </section>
+</main>
+
+<footer class="vr-footer" id="support">
+  <div>© 2026 <span>VOIDRYN HOSTING</span></div>
+  <div>Deploy • Manage • Scale</div>
+</footer>
+
+<div id="message"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+
+<script>
+  function openVoidrynLogin() {
+    const box = document.getElementById("message");
+    box.style.display = "flex";
+
+    if (typeof showLogin === "function") {
+      showLogin();
+    } else {
+      box.innerHTML = "<p>Login system is loading. Please refresh.</p>";
+    }
+  }
+</script>
 
 </body>
 </html>
