@@ -4,3 +4,5 @@ compatibility_date = "2026-12-26"
 
 [vars]
 APP_NAME = "VOIDRYN HOSTING"
+SUPABASE_URL = "https://pejulfxjydbxzkwmfquu.supabase.co"
+SUPABASE_ANON_KEY = "sb_publishable_fzfRGpBaI3NQ5YfyzzVobw_VNikfr2n"
