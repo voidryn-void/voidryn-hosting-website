@@ -1,43 +1,55 @@
 
 const config = window.VOIDRYN_CONFIG;
 
-let supabaseClient = null;
-
-if (
-  config &&
-  config.SUPABASE_URL &&
-  config.SUPABASE_ANON_KEY &&
-  window.supabase
-) {
-  supabaseClient = window.supabase.createClient(
-    config.SUPABASE_URL,
-    config.SUPABASE_ANON_KEY
-  );
-}
+const supabaseClient = window.supabase.createClient(
+  config.SUPABASE_URL,
+  config.SUPABASE_ANON_KEY
+);
 
 const message = document.getElementById("message");
 
-function showLogin() {
-  if (!supabaseClient) {
-    message.textContent =
-      "Configuration error. Check public/config.js and refresh.";
-    return;
+function showMessage(text) {
+  message.innerHTML = "";
+  const p = document.createElement("p");
+  p.textContent = text;
+  message.appendChild(p);
+}
+
+async function workerRequest(path, method = "GET", body = null) {
+  const { data, error } = await supabaseClient.auth.getSession();
+
+  if (error) throw error;
+
+  const token = data.session?.access_token;
+
+  if (!token) throw new Error("Please login first.");
+
+  const response = await fetch(config.WORKER_URL + path, {
+    method,
+    headers: {
+      "Authorization": "Bearer " + token,
+      "Content-Type": "application/json"
+    },
+    ...(body ? { body: JSON.stringify(body) } : {})
+  });
+
+  const result = await response.json();
+
+  if (!response.ok) {
+    throw new Error(result.error || "Request failed");
   }
 
+  return result;
+}
+
+function showLogin() {
   message.innerHTML = `
     <div class="auth-box">
-      <h2>VOIDRYN ACCOUNT</h2>
-      <p>Create your account or sign in.</p>
-
-      <input id="email" type="email"
-        placeholder="Enter your email" />
-
-      <input id="password" type="password"
-        placeholder="Enter password" />
-
-      <button id="signupBtn">CREATE ACCOUNT</button>
+      <h2>VOIDRYN HOSTING</h2>
+      <input id="email" type="email" placeholder="Email">
+      <input id="password" type="password" placeholder="Password">
+      <button id="signupBtn">SIGN UP</button>
       <button id="loginBtn">LOGIN</button>
-
       <p id="authStatus"></p>
     </div>
   `;
@@ -51,22 +63,29 @@ async function signUp() {
   const password = document.getElementById("password").value;
   const status = document.getElementById("authStatus");
 
-  if (!email || password.length < 8) {
-    status.textContent =
-      "Enter a valid email and password of at least 8 characters.";
+  if (!email || password.length < 6) {
+    status.textContent = "Enter email and password (minimum 6 characters).";
     return;
   }
 
   status.textContent = "Creating account...";
 
-  const { error } = await supabaseClient.auth.signUp({
+  const { data, error } = await supabaseClient.auth.signUp({
     email,
     password
   });
 
-  status.textContent = error
-    ? error.message
-    : "Account request successful. Check your email if confirmation is enabled.";
+  if (error) {
+    status.textContent = error.message;
+    return;
+  }
+
+  if (!data.session) {
+    status.textContent = "Check your email to confirm your account, then login.";
+    return;
+  }
+
+  showDashboard(data.user);
 }
 
 async function signIn() {
@@ -74,18 +93,12 @@ async function signIn() {
   const password = document.getElementById("password").value;
   const status = document.getElementById("authStatus");
 
-  if (!email || !password) {
-    status.textContent = "Enter your email and password.";
-    return;
-  }
+  status.textContent = "Logging in...";
 
-  status.textContent = "Signing in...";
-
-  const { data, error } =
-    await supabaseClient.auth.signInWithPassword({
-      email,
-      password
-    });
+  const { data, error } = await supabaseClient.auth.signInWithPassword({
+    email,
+    password
+  });
 
   if (error) {
     status.textContent = error.message;
@@ -95,41 +108,125 @@ async function signIn() {
   showDashboard(data.user);
 }
 
-function showDashboard(user) {
-  message.innerHTML = `
-    <h2>VOIDRYN DASHBOARD</h2>
-    <p id="userEmail"></p>
-    <p>Your account is connected.</p>
-    <button id="logoutBtn">LOGOUT</button>
-  `;
-
-  document.getElementById("userEmail").textContent =
-    user.email || "Logged in";
-
-  document.getElementById("logoutBtn").onclick = signOut;
-}
-
 async function signOut() {
-  const { error } = await supabaseClient.auth.signOut();
-
-  if (error) {
-    message.textContent = error.message;
-    return;
-  }
-
+  await supabaseClient.auth.signOut();
   showLogin();
 }
 
-async function checkSession() {
-  if (!supabaseClient) return;
+async function createProject() {
+  const name = document.getElementById("projectName").value.trim();
+  const type = document.getElementById("projectType").value;
+  const repo = document.getElementById("repoUrl").value.trim();
 
+  if (!name) {
+    showMessage("Enter a project name.");
+    return;
+  }
+
+  try {
+    await workerRequest("/", "POST", {
+      name,
+      type,
+      repo_url: repo || null
+    });
+
+    await loadProjects();
+  } catch (error) {
+    showMessage(error.message);
+  }
+}
+
+async function loadProjects() {
+  try {
+    const projects = await workerRequest("/", "GET");
+
+    message.innerHTML = `
+      <h2>Your Projects</h2>
+      <div id="projectList"></div>
+    `;
+
+    const list = document.getElementById("projectList");
+
+    if (!projects.length) {
+      list.textContent = "No projects created yet.";
+      return;
+    }
+
+    projects.forEach(project => {
+      const card = document.createElement("div");
+      const heading = document.createElement("h3");
+      const details = document.createElement("p");
+      const status = document.createElement("p");
+      const remove = document.createElement("button");
+
+      heading.textContent = project.name;
+      details.textContent = "Type: " + project.type;
+      status.textContent = "Status: " + project.status;
+      remove.textContent = "DELETE";
+
+      remove.onclick = async () => {
+        if (!confirm("Delete this project?")) return;
+
+        try {
+          await workerRequest(
+            "/?id=" + encodeURIComponent(project.id),
+            "DELETE"
+          );
+          await loadProjects();
+        } catch (error) {
+          showMessage(error.message);
+        }
+      };
+
+      card.append(heading, details, status, remove);
+      list.appendChild(card);
+    });
+  } catch (error) {
+    showMessage(error.message);
+  }
+}
+
+async function showDashboard(user) {
+  message.innerHTML = `
+    <h2>VOIDRYN DASHBOARD</h2>
+    <p id="userEmail"></p>
+
+    <input id="projectName" placeholder="Project name">
+
+    <select id="projectType">
+      <option value="website">Website</option>
+      <option value="python">Python</option>
+      <option value="node">Node.js</option>
+      <option value="telegram">Telegram Bot</option>
+      <option value="discord">Discord Bot</option>
+    </select>
+
+    <input id="repoUrl" placeholder="GitHub repository URL">
+
+    <button id="createBtn">CREATE PROJECT</button>
+    <button id="refreshBtn">REFRESH PROJECTS</button>
+    <button id="logoutBtn">LOGOUT</button>
+
+    <div id="projectList"></div>
+  `;
+
+  document.getElementById("userEmail").textContent = user.email || "";
+
+  document.getElementById("createBtn").onclick = createProject;
+  document.getElementById("refreshBtn").onclick = loadProjects;
+  document.getElementById("logoutBtn").onclick = signOut;
+
+  await loadProjects();
+}
+
+async function checkSession() {
   const { data } = await supabaseClient.auth.getSession();
 
   if (data.session) {
     showDashboard(data.session.user);
+  } else {
+    showLogin();
   }
 }
 
 checkSession();
-
-console.log("VOIDRYN HOSTING loaded.");
