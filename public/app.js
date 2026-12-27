@@ -8,7 +8,9 @@ const supabaseClient = window.supabase.createClient(
 
 const message = document.getElementById("message");
 
-function showMessage(text) {
+let currentProjects = [];
+
+function setMessage(text) {
   message.innerHTML = "";
   const p = document.createElement("p");
   p.textContent = text;
@@ -21,13 +23,12 @@ async function workerRequest(path, method = "GET", body = null) {
   if (error) throw error;
 
   const token = data.session?.access_token;
-
   if (!token) throw new Error("Please login first.");
 
   const response = await fetch(config.WORKER_URL + path, {
     method,
     headers: {
-      "Authorization": "Bearer " + token,
+      Authorization: "Bearer " + token,
       "Content-Type": "application/json"
     },
     ...(body ? { body: JSON.stringify(body) } : {})
@@ -42,86 +43,289 @@ async function workerRequest(path, method = "GET", body = null) {
   return result;
 }
 
+// LOGIN SCREEN
+
 function showLogin() {
   message.innerHTML = `
-    <div class="auth-box">
-      <h2>VOIDRYN HOSTING</h2>
-      <input id="email" type="email" placeholder="Email">
-      <input id="password" type="password" placeholder="Password">
-      <button id="signupBtn">SIGN UP</button>
-      <button id="loginBtn">LOGIN</button>
-      <p id="authStatus"></p>
+    <div class="vr-auth">
+      <div class="vr-auth-panel">
+        <div class="vr-brand">VOIDRYN<span>.</span></div>
+        <div class="vr-tag">CLOUD CONTROL PLATFORM</div>
+
+        <h2>Welcome back.</h2>
+        <p>Access your projects and manage your cloud workspace.</p>
+
+        <div class="vr-form">
+          <label>Email Address</label>
+          <input id="email" type="email" placeholder="you@example.com">
+
+          <label>Password</label>
+          <input id="password" type="password" placeholder="Enter password">
+
+          <button class="vr-main-btn" id="loginBtn">LOGIN TO DASHBOARD ↗</button>
+          <button class="vr-secondary-btn" id="signupBtn">CREATE NEW ACCOUNT</button>
+
+          <p id="authStatus" class="vr-status"></p>
+        </div>
+
+        <div class="vr-auth-footer">
+          SECURE ACCESS • VOIDRYN HOSTING
+        </div>
+      </div>
     </div>
   `;
 
-  document.getElementById("signupBtn").onclick = signUp;
   document.getElementById("loginBtn").onclick = signIn;
+  document.getElementById("signupBtn").onclick = signUp;
 }
+
+function setAuthStatus(text) {
+  const status = document.getElementById("authStatus");
+  if (status) status.textContent = text;
+}
+
+// SIGN UP
 
 async function signUp() {
   const email = document.getElementById("email").value.trim();
   const password = document.getElementById("password").value;
-  const status = document.getElementById("authStatus");
 
   if (!email || password.length < 6) {
-    status.textContent = "Enter email and password (minimum 6 characters).";
+    setAuthStatus("Enter a valid email and password of at least 6 characters.");
     return;
   }
 
-  status.textContent = "Creating account...";
+  setAuthStatus("Creating your account...");
 
-  const { data, error } = await supabaseClient.auth.signUp({
-    email,
-    password
-  });
+  try {
+    const { data, error } = await supabaseClient.auth.signUp({
+      email,
+      password
+    });
 
-  if (error) {
-    status.textContent = error.message;
-    return;
+    if (error) throw error;
+
+    if (!data.session) {
+      setAuthStatus("Account created. Confirm your email, then login.");
+      return;
+    }
+
+    await showDashboard(data.user);
+  } catch (error) {
+    setAuthStatus(error.message);
   }
-
-  if (!data.session) {
-    status.textContent = "Check your email to confirm your account, then login.";
-    return;
-  }
-
-  showDashboard(data.user);
 }
+
+// LOGIN
 
 async function signIn() {
   const email = document.getElementById("email").value.trim();
   const password = document.getElementById("password").value;
-  const status = document.getElementById("authStatus");
 
-  status.textContent = "Logging in...";
-
-  const { data, error } = await supabaseClient.auth.signInWithPassword({
-    email,
-    password
-  });
-
-  if (error) {
-    status.textContent = error.message;
+  if (!email || !password) {
+    setAuthStatus("Enter your email and password.");
     return;
   }
 
-  showDashboard(data.user);
+  setAuthStatus("Signing in...");
+
+  try {
+    const { data, error } =
+      await supabaseClient.auth.signInWithPassword({
+        email,
+        password
+      });
+
+    if (error) throw error;
+
+    await showDashboard(data.user);
+  } catch (error) {
+    setAuthStatus(error.message);
+  }
 }
 
+// LOGOUT
+
 async function signOut() {
-  await supabaseClient.auth.signOut();
+  const { error } = await supabaseClient.auth.signOut();
+
+  if (error) {
+    alert(error.message);
+    return;
+  }
+
+  currentProjects = [];
   showLogin();
 }
+
+// DASHBOARD
+
+async function showDashboard(user) {
+  message.innerHTML = `
+    <div class="vr-dashboard">
+
+      <aside class="vr-sidebar">
+        <div class="vr-brand">VOIDRYN<span>.</span></div>
+        <div class="vr-side-label">WORKSPACE</div>
+
+        <button class="vr-nav active" data-section="overview">
+          ◈ Overview
+        </button>
+
+        <button class="vr-nav" data-section="projects">
+          ▣ My Projects
+        </button>
+
+        <button class="vr-nav" data-section="create">
+          ＋ Create Project
+        </button>
+
+        <div class="vr-sidebar-bottom">
+          <div class="vr-side-label">ACCOUNT</div>
+          <button class="vr-nav" id="logoutBtn">↗ Logout</button>
+        </div>
+      </aside>
+
+      <section class="vr-main">
+        <div class="vr-topbar">
+          <div>
+            <div class="vr-tag">CONTROL CENTER</div>
+            <h2>Dashboard</h2>
+          </div>
+          <div class="vr-user">
+            <span class="vr-online-dot"></span>
+            <span id="userEmail"></span>
+          </div>
+        </div>
+
+        <div class="vr-welcome">
+          <div>
+            <span class="vr-tag">YOUR CLOUD WORKSPACE</span>
+            <h2>Welcome to <span>VOIDRYN.</span></h2>
+            <p>Manage your projects from one place.</p>
+          </div>
+          <div class="vr-welcome-icon">V.</div>
+        </div>
+
+        <div class="vr-stats">
+          <div class="vr-stat">
+            <span>TOTAL PROJECTS</span>
+            <h2 id="totalProjects">0</h2>
+          </div>
+          <div class="vr-stat">
+            <span>ACTIVE PROJECTS</span>
+            <h2 id="activeProjects">0</h2>
+          </div>
+          <div class="vr-stat">
+            <span>WORKSPACE</span>
+            <h2>READY</h2>
+          </div>
+        </div>
+
+        <div class="vr-content" id="vrContent">
+          <div class="vr-content-heading">
+            <div>
+              <span class="vr-tag">WORKSPACE</span>
+              <h3>Your Projects</h3>
+            </div>
+            <button class="vr-main-btn vr-small-btn" id="newProjectBtn">
+              + NEW PROJECT
+            </button>
+          </div>
+
+          <div id="projectList" class="vr-project-grid">
+            <p>Loading projects...</p>
+          </div>
+        </div>
+
+        <div class="vr-create-section" id="createSection" hidden>
+          <span class="vr-tag">NEW DEPLOYMENT PROJECT</span>
+          <h3>Create a Project</h3>
+          <p>Register a project in your VOIDRYN workspace.</p>
+
+          <label>Project Name</label>
+          <input id="projectName" placeholder="My awesome project">
+
+          <label>Project Type</label>
+          <select id="projectType">
+            <option value="website">Website</option>
+            <option value="python">Python</option>
+            <option value="node">Node.js</option>
+            <option value="telegram">Telegram Bot</option>
+            <option value="discord">Discord Bot</option>
+          </select>
+
+          <label>GitHub Repository URL (optional)</label>
+          <input id="repoUrl" type="url" placeholder="https://github.com/username/repository">
+
+          <button class="vr-main-btn" id="createBtn">CREATE PROJECT ↗</button>
+          <p id="createStatus" class="vr-status"></p>
+        </div>
+
+        <div class="vr-footer">
+          VOIDRYN HOSTING • YOUR PROJECT. YOUR CLOUD.
+        </div>
+      </section>
+    </div>
+  `;
+
+  document.getElementById("userEmail").textContent =
+    user.email || "User";
+
+  document.getElementById("logoutBtn").onclick = signOut;
+  document.getElementById("newProjectBtn").onclick = showCreateSection;
+  document.getElementById("createBtn").onclick = createProject;
+
+  document.querySelectorAll(".vr-nav[data-section]").forEach(button => {
+    button.onclick = () => {
+      document.querySelectorAll(".vr-nav").forEach(item =>
+        item.classList.remove("active")
+      );
+
+      button.classList.add("active");
+
+      if (button.dataset.section === "create") {
+        showCreateSection();
+      } else {
+        showProjectSection();
+      }
+    };
+  });
+
+  await loadProjects();
+}
+
+function showCreateSection() {
+  document.getElementById("vrContent").hidden = true;
+  document.getElementById("createSection").hidden = false;
+}
+
+function showProjectSection() {
+  document.getElementById("createSection").hidden = true;
+  document.getElementById("vrContent").hidden = false;
+}
+
+// CREATE PROJECT
 
 async function createProject() {
   const name = document.getElementById("projectName").value.trim();
   const type = document.getElementById("projectType").value;
   const repo = document.getElementById("repoUrl").value.trim();
+  const status = document.getElementById("createStatus");
+  const button = document.getElementById("createBtn");
 
   if (!name) {
-    showMessage("Enter a project name.");
+    status.textContent = "Enter a project name.";
     return;
   }
+
+  if (repo && !/^https:\/\/github\.com\/[^/]+\/[^/]+\/?$/.test(repo)) {
+    status.textContent = "Enter a valid GitHub repository URL.";
+    return;
+  }
+
+  button.disabled = true;
+  status.textContent = "Creating project...";
 
   try {
     await workerRequest("/", "POST", {
@@ -130,102 +334,134 @@ async function createProject() {
       repo_url: repo || null
     });
 
+    document.getElementById("projectName").value = "";
+    document.getElementById("repoUrl").value = "";
+
+    status.textContent = "Project created successfully!";
     await loadProjects();
+    showProjectSection();
   } catch (error) {
-    showMessage(error.message);
+    status.textContent = error.message;
+  } finally {
+    button.disabled = false;
   }
 }
 
+// LOAD PROJECTS
+
 async function loadProjects() {
+  const list = document.getElementById("projectList");
+
+  if (!list) return;
+
+  list.innerHTML = "<p>Loading projects...</p>";
+
   try {
     const projects = await workerRequest("/", "GET");
 
-    message.innerHTML = `
-      <h2>Your Projects</h2>
-      <div id="projectList"></div>
-    `;
+    if (!Array.isArray(projects)) {
+      throw new Error("Unexpected project response.");
+    }
 
-    const list = document.getElementById("projectList");
+    currentProjects = projects;
+
+    document.getElementById("totalProjects").textContent =
+      projects.length;
+
+    document.getElementById("activeProjects").textContent =
+      projects.filter(project => project.status === "active").length;
+
+    list.innerHTML = "";
 
     if (!projects.length) {
-      list.textContent = "No projects created yet.";
+      list.innerHTML = `
+        <div class="vr-empty">
+          <div>◈</div>
+          <h3>No projects yet</h3>
+          <p>Create your first project to get started.</p>
+          <button class="vr-main-btn" id="emptyCreateBtn">
+            CREATE PROJECT +
+          </button>
+        </div>
+      `;
+
+      document.getElementById("emptyCreateBtn").onclick =
+        showCreateSection;
+
       return;
     }
 
     projects.forEach(project => {
-      const card = document.createElement("div");
-      const heading = document.createElement("h3");
-      const details = document.createElement("p");
-      const status = document.createElement("p");
-      const remove = document.createElement("button");
+      const card = document.createElement("article");
+      card.className = "vr-project-card";
 
+      const heading = document.createElement("h3");
       heading.textContent = project.name;
-      details.textContent = "Type: " + project.type;
-      status.textContent = "Status: " + project.status;
-      remove.textContent = "DELETE";
+
+      const type = document.createElement("p");
+      type.textContent = "TYPE: " + project.type.toUpperCase();
+
+      const status = document.createElement("span");
+      status.className = "vr-project-status";
+      status.textContent = project.status || "created";
+
+      const date = document.createElement("p");
+      date.textContent = project.created_at
+        ? "Created: " + new Date(project.created_at).toLocaleDateString()
+        : "Recently created";
+
+      const remove = document.createElement("button");
+      remove.className = "vr-delete-btn";
+      remove.textContent = "DELETE PROJECT";
 
       remove.onclick = async () => {
-        if (!confirm("Delete this project?")) return;
+        if (!confirm("Are you sure you want to delete this project?")) {
+          return;
+        }
+
+        remove.disabled = true;
 
         try {
           await workerRequest(
             "/?id=" + encodeURIComponent(project.id),
             "DELETE"
           );
+
           await loadProjects();
         } catch (error) {
-          showMessage(error.message);
+          alert(error.message);
+          remove.disabled = false;
         }
       };
 
-      card.append(heading, details, status, remove);
+      card.append(heading, type, status, date, remove);
       list.appendChild(card);
     });
+
   } catch (error) {
-    showMessage(error.message);
+    list.innerHTML = "";
+    const errorText = document.createElement("p");
+    errorText.textContent = error.message;
+    list.appendChild(errorText);
   }
 }
 
-async function showDashboard(user) {
-  message.innerHTML = `
-    <h2>VOIDRYN DASHBOARD</h2>
-    <p id="userEmail"></p>
-
-    <input id="projectName" placeholder="Project name">
-
-    <select id="projectType">
-      <option value="website">Website</option>
-      <option value="python">Python</option>
-      <option value="node">Node.js</option>
-      <option value="telegram">Telegram Bot</option>
-      <option value="discord">Discord Bot</option>
-    </select>
-
-    <input id="repoUrl" placeholder="GitHub repository URL">
-
-    <button id="createBtn">CREATE PROJECT</button>
-    <button id="refreshBtn">REFRESH PROJECTS</button>
-    <button id="logoutBtn">LOGOUT</button>
-
-    <div id="projectList"></div>
-  `;
-
-  document.getElementById("userEmail").textContent = user.email || "";
-
-  document.getElementById("createBtn").onclick = createProject;
-  document.getElementById("refreshBtn").onclick = loadProjects;
-  document.getElementById("logoutBtn").onclick = signOut;
-
-  await loadProjects();
-}
+// CHECK EXISTING SESSION
 
 async function checkSession() {
-  const { data } = await supabaseClient.auth.getSession();
+  try {
+    const { data, error } =
+      await supabaseClient.auth.getSession();
 
-  if (data.session) {
-    showDashboard(data.session.user);
-  } else {
-    showLogin();
+    if (error) throw error;
+
+    if (data.session) {
+      await showDashboard(data.session.user);
+    } else {
+      showLogin();
+    }
+  } catch (error) {
+    setMessage("Unable to load account: " + error.message);
   }
 }
 
