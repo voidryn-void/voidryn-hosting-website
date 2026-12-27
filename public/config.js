@@ -1,12 +1,6 @@
+
 const VOIDRYN_CONFIG = {
-  APP_NAME: "VOIDRYN HOSTING",
-
-  SUPABASE_URL: "",
+  SUPABASE_URL: "https://pejulfxjydbxzkwmfquu.supabase.co",
   SUPABASE_ANON_KEY: "",
-
-  WORKER_URL: "",
-
-  VERSION: "1.0.0"
+  WORKER_URL: ""
 };
-
-console.log("VOIDRYN HOSTING configuration loaded.");
