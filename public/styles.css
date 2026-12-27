@@ -1,3 +1,4 @@
+
 * {
   margin: 0;
   padding: 0;
@@ -12,86 +13,128 @@ body {
 }
 
 header {
-  padding: 30px 15px;
+  padding: 28px 16px;
   text-align: center;
-  border-bottom: 1px solid #153d1c;
-  background: #080d08;
+  border-bottom: 1px solid #173d17;
 }
 
 header h1 {
-  font-size: 32px;
-  letter-spacing: 3px;
-  color: #39ff14;
+  font-size: 30px;
+  letter-spacing: 2px;
+  color: #ffffff;
 }
 
 header h1 span {
-  color: white;
+  color: #39ff14;
 }
 
 header p {
   margin-top: 10px;
-  color: #91a891;
-  letter-spacing: 4px;
-  font-size: 11px;
+  color: #8ca88c;
+  font-size: 12px;
+  letter-spacing: 3px;
+}
+
+main {
+  width: 92%;
+  max-width: 950px;
+  margin: 35px auto;
 }
 
 .hero {
   text-align: center;
-  padding: 100px 20px;
+  padding: 45px 15px;
+  border: 1px solid #245324;
+  border-radius: 14px;
+  background: #091109;
 }
 
 .hero h2 {
-  font-size: 35px;
   color: #39ff14;
-  margin-bottom: 20px;
+  margin-bottom: 14px;
 }
 
 .hero p {
-  color: #a4b5a4;
-  margin-bottom: 30px;
+  color: #a8b8a8;
+  margin-bottom: 25px;
 }
 
 button {
   background: #39ff14;
-  color: #000;
+  color: #001000;
   border: none;
-  padding: 15px 35px;
+  padding: 13px 22px;
+  border-radius: 7px;
   font-weight: bold;
-  border-radius: 6px;
   cursor: pointer;
+  margin: 6px;
 }
 
 button:hover {
-  background: white;
+  background: #24d900;
 }
 
 .features {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 20px;
-  padding: 30px;
-  max-width: 1000px;
-  margin: auto;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 14px;
+  margin-top: 25px;
 }
 
 .features div {
-  background: #0c160c;
-  border: 1px solid #1c5420;
-  padding: 30px 15px;
+  background: #0b150b;
+  border: 1px solid #245324;
+  padding: 22px 12px;
   text-align: center;
   border-radius: 10px;
   color: #39ff14;
 }
 
 #message {
-  text-align: center;
+  margin-top: 25px;
   padding: 20px;
+  background: #091109;
+  border: 1px solid #245324;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+
+#message h2 {
   color: #39ff14;
+  margin-bottom: 15px;
+}
+
+#message p {
+  margin: 12px 0;
+  color: #b8cbb8;
+}
+
+.auth-box {
+  max-width: 420px;
+  margin: auto;
+  text-align: center;
+}
+
+input {
+  display: block;
+  width: 100%;
+  padding: 14px;
+  margin: 12px 0;
+  background: #030603;
+  color: white;
+  border: 1px solid #245324;
+  border-radius: 7px;
+  outline: none;
+}
+
+input:focus {
+  border-color: #39ff14;
 }
 
 footer {
   text-align: center;
   padding: 25px;
-  color: #718171;
-  border-top: 1px solid #153d1c;
+  color: #708070;
+  border-top: 1px solid #173d17;
+  margin-top: 40px;
 }
