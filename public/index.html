@@ -5,35 +5,154 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#050805">
-  <title>VOIDRYN HOSTING</title>
+  <title>VOIDRYN HOSTING | Cloud Platform</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 
-  <header>
-    <h1>VOIDRYN <span>HOSTING</span></h1>
-    <p>YOUR PROJECT. YOUR CLOUD.</p>
+  <div class="bg-glow"></div>
+
+  <header class="navbar">
+    <a href="#" class="logo">VOIDRYN<span>.</span></a>
+
+    <nav>
+      <a href="#home">Home</a>
+      <a href="#services">Services</a>
+      <a href="#about">About</a>
+    </nav>
+
+    <button class="nav-btn" onclick="showLogin()">LOGIN ↗</button>
   </header>
 
   <main>
-    <section class="hero">
-      <h2>Welcome to VOIDRYN HOSTING</h2>
-      <p>One platform for your websites, apps and bots.</p>
-      <button onclick="showLogin()">GET STARTED</button>
+    <section class="hero" id="home">
+      <div class="hero-content">
+        <div class="status">
+          <span class="pulse"></span>
+          NEXT-GEN CLOUD PLATFORM
+        </div>
+
+        <h1>
+          YOUR PROJECT.<br>
+          <span>YOUR CLOUD.</span>
+        </h1>
+
+        <p>
+          Deploy, manage and organize your digital projects
+          with the VOIDRYN HOSTING platform.
+        </p>
+
+        <div class="hero-actions">
+          <button class="primary-btn" onclick="showLogin()">
+            GET STARTED <span>↗</span>
+          </button>
+          <a href="#services" class="secondary-btn">EXPLORE SERVICES ↓</a>
+        </div>
+
+        <div class="hero-note">
+          <span>●</span> BUILT FOR DEVELOPERS
+          <span>●</span> ONE CONTROL PANEL
+        </div>
+      </div>
+
+      <div class="hero-visual">
+        <div class="terminal">
+          <div class="terminal-top">
+            <div class="terminal-dots">
+              <i></i><i></i><i></i>
+            </div>
+            <span>VOIDRYN TERMINAL</span>
+            <span>● ONLINE</span>
+          </div>
+
+          <div class="terminal-body">
+            <p class="terminal-muted">root@voidryn:~$</p>
+            <p><span class="green">></span> Initializing platform...</p>
+            <p><span class="green">></span> Loading cloud dashboard...</p>
+            <p><span class="green">></span> Checking services...</p>
+            <p class="terminal-success">SYSTEM READY_</p>
+            <div class="terminal-line"></div>
+            <div class="terminal-bottom">
+              <span>VOIDRYN HOSTING</span>
+              <span>v1.0.0</span>
+            </div>
+          </div>
+        </div>
+        <div class="visual-glow"></div>
+      </div>
     </section>
 
-    <section class="features">
-      <div>Website Hosting</div>
-      <div>Python Hosting</div>
-      <div>Node.js Hosting</div>
-      <div>Telegram & Discord Bots</div>
+    <section class="services" id="services">
+      <div class="section-heading">
+        <span>01 / OUR SERVICES</span>
+        <h2>ONE PLATFORM.<br><span>MULTIPLE POSSIBILITIES.</span></h2>
+        <p>Manage your projects from one place.</p>
+      </div>
+
+      <div class="service-grid">
+        <div class="service-card">
+          <span class="service-icon">⌘</span>
+          <h3>Website Hosting</h3>
+          <p>Manage your website projects and deployments.</p>
+          <span class="card-arrow">↗</span>
+        </div>
+
+        <div class="service-card">
+          <span class="service-icon">Py</span>
+          <h3>Python Projects</h3>
+          <p>Organize and manage your Python projects.</p>
+          <span class="card-arrow">↗</span>
+        </div>
+
+        <div class="service-card">
+          <span class="service-icon">JS</span>
+          <h3>Node.js Projects</h3>
+          <p>Manage your Node.js application projects.</p>
+          <span class="card-arrow">↗</span>
+        </div>
+
+        <div class="service-card">
+          <span class="service-icon">✳</span>
+          <h3>Telegram Bots</h3>
+          <p>Keep your Telegram bot projects organized.</p>
+          <span class="card-arrow">↗</span>
+        </div>
+
+        <div class="service-card">
+          <span class="service-icon">◈</span>
+          <h3>Discord Bots</h3>
+          <p>Manage your Discord bot project details.</p>
+          <span class="card-arrow">↗</span>
+        </div>
+
+        <div class="service-card">
+          <span class="service-icon">⌁</span>
+          <h3>Developer Tools</h3>
+          <p>A central place for your development projects.</p>
+          <span class="card-arrow">↗</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="about" id="about">
+      <span>02 / ABOUT VOIDRYN</span>
+      <h2>BUILD SOMETHING<br><span>EXTRAORDINARY.</span></h2>
+      <p>
+        A developer-focused platform designed to bring
+        your projects together in one control panel.
+      </p>
+      <button class="primary-btn" onclick="showLogin()">
+        OPEN DASHBOARD ↗
+      </button>
     </section>
 
     <section id="message"></section>
   </main>
 
   <footer>
-    © 2026 VOIDRYN HOSTING
+    <a href="#" class="logo">VOIDRYN<span>.</span></a>
+    <p>© 2026 VOIDRYN HOSTING. ALL RIGHTS RESERVED.</p>
+    <span>YOUR PROJECT. YOUR CLOUD.</span>
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
