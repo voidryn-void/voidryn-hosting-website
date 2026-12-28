@@ -44,9 +44,11 @@ function setAuthStatus(text) {
   if (status) status.textContent = text;
 }
 
-// LOGIN
+// LOGIN SCREEN
 
 function showLogin() {
+  message.style.display = "flex";
+
   message.innerHTML = `
     <div class="vr-auth">
       <div class="vr-auth-panel">
@@ -89,7 +91,7 @@ async function signUp() {
     return;
   }
 
-  setAuthStatus("Creating your account...");
+  setAuthStatus("Creating account...");
 
   try {
     const { data, error } = await supabaseClient.auth.signUp({
@@ -110,7 +112,7 @@ async function signUp() {
   }
 }
 
-// LOGIN
+// SIGNIN
 
 async function signIn() {
   const email = document.getElementById("email").value.trim();
@@ -155,6 +157,8 @@ async function signOut() {
 // DASHBOARD
 
 async function showDashboard(user) {
+  message.style.display = "block";
+
   message.innerHTML = `
     <div class="vr-dashboard">
 
@@ -174,6 +178,7 @@ async function showDashboard(user) {
       </aside>
 
       <section class="vr-main">
+
         <div class="vr-topbar">
           <div>
             <div class="vr-tag">CONTROL CENTER</div>
@@ -276,6 +281,7 @@ async function showDashboard(user) {
         <div class="vr-footer">
           VOIDRYN HOSTING • YOUR PROJECT. YOUR CLOUD.
         </div>
+
       </section>
     </div>
   `;
@@ -313,7 +319,7 @@ async function showDashboard(user) {
 
   if (params.get("github") === "connected") {
     document.getElementById("githubNotice").textContent =
-      "GitHub account connected successfully!";
+      "GitHub account connected. Checking repositories...";
     history.replaceState({}, "", window.location.pathname);
   } else if (params.get("github") === "failed") {
     document.getElementById("githubNotice").textContent =
@@ -422,10 +428,13 @@ async function loadGithubRepos() {
       name.textContent = repo.full_name;
 
       const visibility = document.createElement("p");
-      visibility.textContent = repo.private ? "PRIVATE REPOSITORY" : "PUBLIC REPOSITORY";
+      visibility.textContent = repo.private
+        ? "PRIVATE REPOSITORY"
+        : "PUBLIC REPOSITORY";
 
       const branch = document.createElement("p");
-      branch.textContent = "Default branch: " + (repo.default_branch || "Unknown");
+      branch.textContent =
+        "Default branch: " + (repo.default_branch || "Unknown");
 
       const link = document.createElement("a");
       link.href = repo.html_url;
@@ -478,6 +487,7 @@ async function createProject() {
     status.textContent = "Project created successfully!";
     await loadProjects();
     showProjectSection();
+
   } catch (error) {
     status.textContent = error.message;
   } finally {
@@ -590,9 +600,12 @@ async function checkSession() {
     if (data.session) {
       await showDashboard(data.session.user);
     } else {
+      message.style.display = "none";
       showLogin();
     }
+
   } catch (error) {
+    message.style.display = "flex";
     setMessage("Unable to load account: " + error.message);
   }
 }
