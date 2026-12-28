@@ -11,11 +11,15 @@ const cors = {
 const CF = "https://api.cloudflare.com/client/v4";
 const encoder = new TextEncoder();
 
-const send = (data, status = 200) =>
-  new Response(JSON.stringify(data), {
+function send(data, status = 200) {
+  return new Response(JSON.stringify(data), {
     status,
-    headers: { ...cors, "Content-Type": "application/json" }
+    headers: {
+      ...cors,
+      "Content-Type": "application/json"
+    }
   });
+}
 
 function hex(bytes) {
   return Array.from(bytes)
@@ -33,6 +37,7 @@ function base64(bytes) {
 
 function mime(path) {
   const ext = path.split(".").pop().toLowerCase();
+
   return ({
     html: "text/html",
     htm: "text/html",
@@ -68,7 +73,8 @@ async function cfRequest(path, token, options = {}) {
 
   if (!response.ok || data.success === false) {
     throw new Error(
-      data.errors?.[0]?.message || `Cloudflare API error: ${response.status}`
+      data.errors?.[0]?.message ||
+      `Cloudflare API error: ${response.status}`
     );
   }
 
@@ -83,10 +89,10 @@ function extractZip(bytes) {
     let failure = null;
 
     const unzip = new Unzip(file => {
-      if (failure) return;
-      if (file.name.endsWith("/")) return;
+      if (failure || file.name.endsWith("/")) return;
 
       count++;
+
       if (count > 1000) {
         failure = "Maximum 1000 files allowed.";
         return;
@@ -109,16 +115,18 @@ function extractZip(bytes) {
 
       file.ondata = (err, chunk, final) => {
         if (err) {
-          failure = "Could not extract ZIP file.";
+          failure = "Could not extract ZIP.";
           return;
         }
 
         fileSize += chunk.length;
         total += chunk.length;
 
-        if (fileSize > 10 * 1024 * 1024 ||
-            total > 20 * 1024 * 1024) {
-          failure = "Extracted files exceed the allowed size.";
+        if (
+          fileSize > 10 * 1024 * 1024 ||
+          total > 20 * 1024 * 1024
+        ) {
+          failure = "Extracted files exceed allowed size.";
           file.terminate();
           return;
         }
@@ -146,9 +154,14 @@ function extractZip(bytes) {
     try {
       unzip.push(bytes, true);
 
-      if (failure) return reject(new Error(failure));
+      if (failure) {
+        reject(new Error(failure));
+        return;
+      }
+
       if (!Object.keys(files).length) {
-        return reject(new Error("ZIP file is empty."));
+        reject(new Error("ZIP file is empty."));
+        return;
       }
 
       resolve(files);
@@ -158,7 +171,7 @@ function extractZip(bytes) {
   });
 }
 
-async function deployZip(request, env, user, apiHeaders) {
+async function deployZip(request, env, apiHeaders) {
   if (
     !env.CLOUDFLARE_API_TOKEN ||
     !env.CLOUDFLARE_ACCOUNT_ID
@@ -176,20 +189,24 @@ async function deployZip(request, env, user, apiHeaders) {
     !zip ||
     typeof zip.arrayBuffer !== "function"
   ) {
-    return send({ error: "Project ID and ZIP file required." }, 400);
+    return send({
+      error: "Project ID and ZIP file required."
+    }, 400);
   }
 
   if (zip.size > 8 * 1024 * 1024) {
     return send({ error: "ZIP must be 8 MB or smaller." }, 413);
   }
 
-  // Verify that this project belongs to the logged-in user.
+  // Verify ownership of the project.
   const check = await fetch(
     `${env.SUPABASE_URL}/rest/v1/projects?id=eq.${encodeURIComponent(projectId)}&select=id,type`,
     { headers: apiHeaders }
   );
 
-  if (!check.ok) throw new Error("Could not verify project.");
+  if (!check.ok) {
+    throw new Error("Could not verify project.");
+  }
 
   const owned = await check.json();
 
@@ -201,7 +218,7 @@ async function deployZip(request, env, user, apiHeaders) {
     new Uint8Array(await zip.arrayBuffer())
   );
 
-  // Support ZIPs that contain one enclosing folder.
+  // Remove a single enclosing folder if present.
   if (!files["index.html"]) {
     const names = Object.keys(files);
     const roots = [...new Set(names.map(n => n.split("/")[0]))];
@@ -211,6 +228,7 @@ async function deployZip(request, env, user, apiHeaders) {
       names.every(n => n.startsWith(roots[0] + "/"))
     ) {
       const prefix = roots[0] + "/";
+
       files = Object.fromEntries(
         names.map(n => [n.slice(prefix.length), files[n]])
       );
@@ -230,7 +248,7 @@ async function deployZip(request, env, user, apiHeaders) {
   const projectPath =
     `/accounts/${account}/pages/projects/${projectName}`;
 
-  // Create the Pages project if it does not exist.
+  // Check whether the Pages project exists.
   const existing = await fetch(CF + projectPath, {
     headers: {
       Authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN}`
@@ -251,10 +269,10 @@ async function deployZip(request, env, user, apiHeaders) {
       }
     );
   } else if (!existing.ok) {
-    throw new Error("Could not access Cloudflare Pages project.");
+    throw new Error("Could not access Pages project.");
   }
 
-  // Obtain the short-lived asset upload token.
+  // Obtain short-lived asset upload JWT.
   const tokenData = await cfRequest(
     projectPath + "/upload-token",
     env.CLOUDFLARE_API_TOKEN
@@ -271,6 +289,7 @@ async function deployZip(request, env, user, apiHeaders) {
     }
 
     const encoded = base64(bytes);
+
     const extension = path.includes(".")
       ? path.split(".").pop().toLowerCase()
       : "";
@@ -285,11 +304,13 @@ async function deployZip(request, env, user, apiHeaders) {
       base64: true,
       key: hash,
       value: encoded,
-      metadata: { contentType: mime(path) }
+      metadata: {
+        contentType: mime(path)
+      }
     });
   }
 
-  // Ask Cloudflare which assets are missing.
+  // Check missing assets using the upload JWT.
   const missingData = await cfRequest(
     "/pages/assets/check-missing",
     uploadToken,
@@ -305,7 +326,7 @@ async function deployZip(request, env, user, apiHeaders) {
   const missing = new Set(missingData.result || []);
   const toUpload = assets.filter(a => missing.has(a.key));
 
-  // Upload missing assets in small batches.
+  // Upload missing assets in batches.
   for (let i = 0; i < toUpload.length; i += 5) {
     await cfRequest(
       "/pages/assets/upload",
@@ -318,9 +339,13 @@ async function deployZip(request, env, user, apiHeaders) {
     );
   }
 
-  // Create the deployment.
+  // Create deployment using the API token, not upload JWT.
   const deploymentForm = new FormData();
-  deploymentForm.append("manifest", JSON.stringify(manifest));
+
+  deploymentForm.append(
+    "manifest",
+    JSON.stringify(manifest)
+  );
 
   const deployment = await cfRequest(
     projectPath + "/deployments",
@@ -333,7 +358,7 @@ async function deployZip(request, env, user, apiHeaders) {
 
   return send({
     success: true,
-    message: "Website deployment submitted.",
+    message: "Deployment submitted.",
     url: deployment.result?.url || null,
     project: projectName
   });
@@ -368,7 +393,9 @@ export default {
         }
       );
 
-      if (!auth.ok) return send({ error: "Invalid login." }, 401);
+      if (!auth.ok) {
+        return send({ error: "Invalid login." }, 401);
+      }
 
       const user = await auth.json();
 
@@ -378,9 +405,13 @@ export default {
         "Content-Type": "application/json"
       };
 
-      const endpoint = `${env.SUPABASE_URL}/rest/v1/projects`;
+      const endpoint =
+        `${env.SUPABASE_URL}/rest/v1/projects`;
 
-      if (url.pathname === "/api/projects" && request.method === "GET") {
+      if (
+        url.pathname === "/api/projects" &&
+        request.method === "GET"
+      ) {
         const result = await fetch(
           `${endpoint}?select=*&order=created_at.desc`,
           { headers: apiHeaders }
@@ -388,11 +419,17 @@ export default {
 
         return new Response(await result.text(), {
           status: result.status,
-          headers: { ...cors, "Content-Type": "application/json" }
+          headers: {
+            ...cors,
+            "Content-Type": "application/json"
+          }
         });
       }
 
-      if (url.pathname === "/api/projects" && request.method === "POST") {
+      if (
+        url.pathname === "/api/projects" &&
+        request.method === "POST"
+      ) {
         const body = await request.json();
 
         if (
@@ -420,23 +457,41 @@ export default {
 
         return new Response(await result.text(), {
           status: result.status,
-          headers: { ...cors, "Content-Type": "application/json" }
+          headers: {
+            ...cors,
+            "Content-Type": "application/json"
+          }
         });
       }
 
-      if (url.pathname === "/api/projects" && request.method === "DELETE") {
+      if (
+        url.pathname === "/api/projects" &&
+        request.method === "DELETE"
+      ) {
         const id = url.searchParams.get("id");
-        if (!id) return send({ error: "Project ID required." }, 400);
+
+        if (!id) {
+          return send({ error: "Project ID required." }, 400);
+        }
 
         const result = await fetch(
           `${endpoint}?id=eq.${encodeURIComponent(id)}`,
-          { method: "DELETE", headers: apiHeaders }
+          {
+            method: "DELETE",
+            headers: apiHeaders
+          }
         );
 
-        return send({ success: result.ok }, result.ok ? 200 : result.status);
+        return send(
+          { success: result.ok },
+          result.ok ? 200 : result.status
+        );
       }
 
-      if (url.pathname === "/api/hosting/status" && request.method === "GET") {
+      if (
+        url.pathname === "/api/hosting/status" &&
+        request.method === "GET"
+      ) {
         return send({
           app: "VOIDRYN HOSTING",
           authenticated: true,
@@ -453,8 +508,11 @@ export default {
         });
       }
 
-      if (url.pathname === "/api/hosting/upload" && request.method === "POST") {
-        return await deployZip(request, env, user, apiHeaders);
+      if (
+        url.pathname === "/api/hosting/upload" &&
+        request.method === "POST"
+      ) {
+        return await deployZip(request, env, apiHeaders);
       }
 
       return send({ error: "Route not found." }, 404);
