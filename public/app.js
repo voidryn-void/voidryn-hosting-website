@@ -10,16 +10,8 @@ const message = document.getElementById("message");
 
 let currentProjects = [];
 
-function setMessage(text) {
-  message.innerHTML = "";
-  const p = document.createElement("p");
-  p.textContent = text;
-  message.appendChild(p);
-}
-
 async function workerRequest(path, method = "GET", body = null) {
   const { data, error } = await supabaseClient.auth.getSession();
-
   if (error) throw error;
 
   const token = data.session?.access_token;
@@ -43,7 +35,16 @@ async function workerRequest(path, method = "GET", body = null) {
   return result;
 }
 
-// LOGIN SCREEN
+function setMessage(text) {
+  message.textContent = text;
+}
+
+function setAuthStatus(text) {
+  const status = document.getElementById("authStatus");
+  if (status) status.textContent = text;
+}
+
+// LOGIN
 
 function showLogin() {
   message.innerHTML = `
@@ -51,7 +52,6 @@ function showLogin() {
       <div class="vr-auth-panel">
         <div class="vr-brand">VOIDRYN<span>.</span></div>
         <div class="vr-tag">CLOUD CONTROL PLATFORM</div>
-
         <h2>Welcome back.</h2>
         <p>Access your projects and manage your cloud workspace.</p>
 
@@ -64,7 +64,6 @@ function showLogin() {
 
           <button class="vr-main-btn" id="loginBtn">LOGIN TO DASHBOARD ↗</button>
           <button class="vr-secondary-btn" id="signupBtn">CREATE NEW ACCOUNT</button>
-
           <p id="authStatus" class="vr-status"></p>
         </div>
 
@@ -79,12 +78,7 @@ function showLogin() {
   document.getElementById("signupBtn").onclick = signUp;
 }
 
-function setAuthStatus(text) {
-  const status = document.getElementById("authStatus");
-  if (status) status.textContent = text;
-}
-
-// SIGN UP
+// SIGNUP
 
 async function signUp() {
   const email = document.getElementById("email").value.trim();
@@ -168,17 +162,10 @@ async function showDashboard(user) {
         <div class="vr-brand">VOIDRYN<span>.</span></div>
         <div class="vr-side-label">WORKSPACE</div>
 
-        <button class="vr-nav active" data-section="overview">
-          ◈ Overview
-        </button>
-
-        <button class="vr-nav" data-section="projects">
-          ▣ My Projects
-        </button>
-
-        <button class="vr-nav" data-section="create">
-          ＋ Create Project
-        </button>
+        <button class="vr-nav active" data-section="overview">◈ Overview</button>
+        <button class="vr-nav" data-section="projects">▣ My Projects</button>
+        <button class="vr-nav" data-section="create">＋ Create Project</button>
+        <button class="vr-nav" data-section="github">⌘ Connect GitHub</button>
 
         <div class="vr-sidebar-bottom">
           <div class="vr-side-label">ACCOUNT</div>
@@ -197,6 +184,8 @@ async function showDashboard(user) {
             <span id="userEmail"></span>
           </div>
         </div>
+
+        <p id="githubNotice" class="vr-status"></p>
 
         <div class="vr-welcome">
           <div>
@@ -232,7 +221,6 @@ async function showDashboard(user) {
               + NEW PROJECT
             </button>
           </div>
-
           <div id="projectList" class="vr-project-grid">
             <p>Loading projects...</p>
           </div>
@@ -262,6 +250,29 @@ async function showDashboard(user) {
           <p id="createStatus" class="vr-status"></p>
         </div>
 
+        <div class="vr-create-section" id="githubSection" hidden>
+          <span class="vr-tag">SOURCE CONTROL</span>
+          <h3>GitHub Integration</h3>
+          <p>Connect your GitHub account and browse accessible repositories.</p>
+
+          <div id="githubStatus">Checking connection...</div>
+
+          <button class="vr-main-btn" id="connectGithubBtn">
+            CONNECT GITHUB ↗
+          </button>
+
+          <button class="vr-secondary-btn" id="loadReposBtn">
+            REFRESH REPOSITORIES
+          </button>
+
+          <p id="githubError" class="vr-status"></p>
+
+          <h3>Your Repositories</h3>
+          <div id="githubRepos">
+            <p>Connect GitHub to view repositories.</p>
+          </div>
+        </div>
+
         <div class="vr-footer">
           VOIDRYN HOSTING • YOUR PROJECT. YOUR CLOUD.
         </div>
@@ -275,6 +286,8 @@ async function showDashboard(user) {
   document.getElementById("logoutBtn").onclick = signOut;
   document.getElementById("newProjectBtn").onclick = showCreateSection;
   document.getElementById("createBtn").onclick = createProject;
+  document.getElementById("connectGithubBtn").onclick = connectGithub;
+  document.getElementById("loadReposBtn").onclick = loadGithubRepos;
 
   document.querySelectorAll(".vr-nav[data-section]").forEach(button => {
     button.onclick = () => {
@@ -284,25 +297,150 @@ async function showDashboard(user) {
 
       button.classList.add("active");
 
-      if (button.dataset.section === "create") {
+      const section = button.dataset.section;
+
+      if (section === "create") {
         showCreateSection();
+      } else if (section === "github") {
+        showGithubSection();
       } else {
         showProjectSection();
       }
     };
   });
 
+  const params = new URLSearchParams(window.location.search);
+
+  if (params.get("github") === "connected") {
+    document.getElementById("githubNotice").textContent =
+      "GitHub account connected successfully!";
+    history.replaceState({}, "", window.location.pathname);
+  } else if (params.get("github") === "failed") {
+    document.getElementById("githubNotice").textContent =
+      "GitHub connection failed. Please try again.";
+    history.replaceState({}, "", window.location.pathname);
+  }
+
   await loadProjects();
 }
 
-function showCreateSection() {
+// SECTIONS
+
+function hideSections() {
   document.getElementById("vrContent").hidden = true;
+  document.getElementById("createSection").hidden = true;
+  document.getElementById("githubSection").hidden = true;
+}
+
+function showCreateSection() {
+  hideSections();
   document.getElementById("createSection").hidden = false;
 }
 
 function showProjectSection() {
-  document.getElementById("createSection").hidden = true;
+  hideSections();
   document.getElementById("vrContent").hidden = false;
+}
+
+function showGithubSection() {
+  hideSections();
+  document.getElementById("githubSection").hidden = false;
+  checkGithubStatus();
+}
+
+// CONNECT GITHUB
+
+async function connectGithub() {
+  const button = document.getElementById("connectGithubBtn");
+  const errorBox = document.getElementById("githubError");
+
+  button.disabled = true;
+  errorBox.textContent = "Opening GitHub authorization...";
+
+  try {
+    const result = await workerRequest("/api/github/connect");
+
+    if (!result.authorization_url) {
+      throw new Error("Authorization URL missing.");
+    }
+
+    window.location.assign(result.authorization_url);
+  } catch (error) {
+    errorBox.textContent = error.message;
+    button.disabled = false;
+  }
+}
+
+// CHECK GITHUB STATUS
+
+async function checkGithubStatus() {
+  const status = document.getElementById("githubStatus");
+  const button = document.getElementById("connectGithubBtn");
+
+  status.textContent = "Checking GitHub connection...";
+
+  try {
+    const result = await workerRequest("/api/github/status");
+
+    if (result.connected) {
+      status.textContent = "Connected as @" + result.username;
+      button.textContent = "RECONNECT GITHUB ↗";
+      await loadGithubRepos();
+    } else {
+      status.textContent = "GitHub is not connected.";
+      button.textContent = "CONNECT GITHUB ↗";
+    }
+  } catch (error) {
+    status.textContent = error.message;
+  }
+}
+
+// LOAD GITHUB REPOSITORIES
+
+async function loadGithubRepos() {
+  const list = document.getElementById("githubRepos");
+  const errorBox = document.getElementById("githubError");
+
+  list.textContent = "Loading repositories...";
+  errorBox.textContent = "";
+
+  try {
+    const result = await workerRequest("/api/github/repos");
+
+    list.innerHTML = "";
+
+    if (!result.repositories || !result.repositories.length) {
+      list.textContent = "No repositories found.";
+      return;
+    }
+
+    result.repositories.forEach(repo => {
+      const card = document.createElement("article");
+      card.className = "vr-project-card";
+
+      const name = document.createElement("h3");
+      name.textContent = repo.full_name;
+
+      const visibility = document.createElement("p");
+      visibility.textContent = repo.private ? "PRIVATE REPOSITORY" : "PUBLIC REPOSITORY";
+
+      const branch = document.createElement("p");
+      branch.textContent = "Default branch: " + (repo.default_branch || "Unknown");
+
+      const link = document.createElement("a");
+      link.href = repo.html_url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = "OPEN ON GITHUB ↗";
+
+      card.append(name, visibility, branch, link);
+      list.appendChild(card);
+    });
+
+  } catch (error) {
+    list.textContent = "";
+    errorBox.textContent = error.message;
+  }
 }
 
 // CREATE PROJECT
@@ -351,10 +489,9 @@ async function createProject() {
 
 async function loadProjects() {
   const list = document.getElementById("projectList");
-
   if (!list) return;
 
-  list.innerHTML = "<p>Loading projects...</p>";
+  list.textContent = "Loading projects...";
 
   try {
     const projects = await workerRequest("/", "GET");
@@ -374,20 +511,22 @@ async function loadProjects() {
     list.innerHTML = "";
 
     if (!projects.length) {
-      list.innerHTML = `
-        <div class="vr-empty">
-          <div>◈</div>
-          <h3>No projects yet</h3>
-          <p>Create your first project to get started.</p>
-          <button class="vr-main-btn" id="emptyCreateBtn">
-            CREATE PROJECT +
-          </button>
-        </div>
-      `;
+      const empty = document.createElement("div");
+      empty.className = "vr-empty";
 
-      document.getElementById("emptyCreateBtn").onclick =
-        showCreateSection;
+      const heading = document.createElement("h3");
+      heading.textContent = "No projects yet";
 
+      const paragraph = document.createElement("p");
+      paragraph.textContent = "Create your first project to get started.";
+
+      const button = document.createElement("button");
+      button.className = "vr-main-btn";
+      button.textContent = "CREATE PROJECT +";
+      button.onclick = showCreateSection;
+
+      empty.append(heading, paragraph, button);
+      list.appendChild(empty);
       return;
     }
 
@@ -415,9 +554,7 @@ async function loadProjects() {
       remove.textContent = "DELETE PROJECT";
 
       remove.onclick = async () => {
-        if (!confirm("Are you sure you want to delete this project?")) {
-          return;
-        }
+        if (!confirm("Are you sure you want to delete this project?")) return;
 
         remove.disabled = true;
 
@@ -426,7 +563,6 @@ async function loadProjects() {
             "/?id=" + encodeURIComponent(project.id),
             "DELETE"
           );
-
           await loadProjects();
         } catch (error) {
           alert(error.message);
@@ -439,19 +575,15 @@ async function loadProjects() {
     });
 
   } catch (error) {
-    list.innerHTML = "";
-    const errorText = document.createElement("p");
-    errorText.textContent = error.message;
-    list.appendChild(errorText);
+    list.textContent = error.message;
   }
 }
 
-// CHECK EXISTING SESSION
+// CHECK SESSION
 
 async function checkSession() {
   try {
-    const { data, error } =
-      await supabaseClient.auth.getSession();
+    const { data, error } = await supabaseClient.auth.getSession();
 
     if (error) throw error;
 
