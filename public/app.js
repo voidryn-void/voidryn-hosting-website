@@ -354,7 +354,7 @@ function showGithubSection() {
   checkGithubStatus();
 }
 
-// CONNECT GITHUB - DEBUG VERSION
+// CONNECT GITHUB
 
 async function connectGithub() {
   const button = document.getElementById("connectGithubBtn");
@@ -456,7 +456,7 @@ async function loadGithubRepos() {
   }
 }
 
-// CREATE PROJECT
+// CREATE PROJECT - FIXED ROUTE
 
 async function createProject() {
   const name = document.getElementById("projectName").value.trim();
@@ -479,7 +479,7 @@ async function createProject() {
   status.textContent = "Creating project...";
 
   try {
-    await workerRequest("/", "POST", {
+    await workerRequest("/api/projects", "POST", {
       name,
       type,
       repo_url: repo || null
@@ -499,7 +499,7 @@ async function createProject() {
   }
 }
 
-// LOAD PROJECTS
+// LOAD PROJECTS - FIXED ROUTE
 
 async function loadProjects() {
   const list = document.getElementById("projectList");
@@ -508,7 +508,7 @@ async function loadProjects() {
   list.textContent = "Loading projects...";
 
   try {
-    const projects = await workerRequest("/", "GET");
+    const projects = await workerRequest("/api/projects", "GET");
 
     if (!Array.isArray(projects)) {
       throw new Error("Unexpected project response.");
@@ -574,7 +574,7 @@ async function loadProjects() {
 
         try {
           await workerRequest(
-            "/?id=" + encodeURIComponent(project.id),
+            "/api/projects?id=" + encodeURIComponent(project.id),
             "DELETE"
           );
           await loadProjects();
