@@ -1,88 +1,126 @@
 
-const cors = {
+const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization"
 };
 
-const CALLBACK =
-  "https://fragrant-rain-52edvoidryn-hosting-worker.tycoonvikas5.workers.dev/github/callback";
+const SITE = "https://voidryn-void.github.io/voidryn-hosting-website/";
+const CALLBACK = "https://fragrant-rain-52edvoidryn-hosting-worker.tycoonvikas5.workers.dev/github/callback";
+const API = "2022-11-28";
 
-const SITE =
-  "https://voidryn-void.github.io/voidryn-hosting-website/";
-
-const json = (data, status = 200) =>
-  new Response(JSON.stringify(data), {
+function reply(data, status = 200) {
+  return new Response(JSON.stringify(data), {
     status,
-    headers: { ...cors, "Content-Type": "application/json" }
+    headers: { ...CORS, "Content-Type": "application/json" }
   });
+}
 
-async function encrypt(text, secret) {
-  const raw = await crypto.subtle.digest(
+async function githubFetch(url, token, options = {}) {
+  return fetch(url, {
+    ...options,
+    headers: {
+      Accept: "application/vnd.github+json",
+      Authorization: `Bearer ${token}`,
+      "User-Agent": "VOIDRYN-HOSTING",
+      "X-GitHub-Api-Version": API,
+      ...options.headers
+    }
+  });
+}
+
+async function encryptionKey(secret) {
+  const hash = await crypto.subtle.digest(
     "SHA-256",
     new TextEncoder().encode(secret)
   );
 
-  const key = await crypto.subtle.importKey(
-    "raw", raw, "AES-GCM", false, ["encrypt"]
+  return crypto.subtle.importKey(
+    "raw",
+    hash,
+    { name: "AES-GCM" },
+    false,
+    ["encrypt", "decrypt"]
   );
+}
 
+async function encryptToken(value, secret) {
+  const key = await encryptionKey(secret);
   const iv = crypto.getRandomValues(new Uint8Array(12));
 
   const encrypted = await crypto.subtle.encrypt(
     { name: "AES-GCM", iv },
     key,
-    new TextEncoder().encode(text)
+    new TextEncoder().encode(value)
   );
 
-  return btoa(
-    String.fromCharCode(...iv, ...new Uint8Array(encrypted))
-  );
+  return JSON.stringify({
+    iv: Array.from(iv),
+    data: Array.from(new Uint8Array(encrypted))
+  });
 }
 
-async function decrypt(value, secret) {
-  const bytes = Uint8Array.from(atob(value), c => c.charCodeAt(0));
-  const iv = bytes.slice(0, 12);
-  const data = bytes.slice(12);
+async function decryptToken(value, secret) {
+  const item = JSON.parse(value);
+  const key = await encryptionKey(secret);
 
-  const raw = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(secret)
-  );
-
-  const key = await crypto.subtle.importKey(
-    "raw", raw, "AES-GCM", false, ["decrypt"]
-  );
-
-  const result = await crypto.subtle.decrypt(
-    { name: "AES-GCM", iv },
+  const decrypted = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: new Uint8Array(item.iv) },
     key,
-    data
+    new Uint8Array(item.data)
   );
 
-  return new TextDecoder().decode(result);
+  return new TextDecoder().decode(decrypted);
+}
+
+async function getUser(request, env) {
+  const authorization = request.headers.get("Authorization");
+
+  if (!authorization?.startsWith("Bearer ")) return null;
+
+  const response = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
+    headers: {
+      apikey: env.SUPABASE_ANON_KEY,
+      Authorization: authorization
+    }
+  });
+
+  if (!response.ok) return null;
+  return response.json();
+}
+
+async function saveGithubToken(env, userId, tokenData, profile) {
+  const saved = {
+    access_token: tokenData.access_token,
+    username: profile.login
+  };
+
+  const encrypted = await encryptToken(
+    JSON.stringify(saved),
+    env.GITHUB_ENCRYPTION_KEY
+  );
+
+  await env.GITHUB_KV.put(`github:${userId}`, encrypted);
 }
 
 async function githubCallback(request, env) {
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
   const state = url.searchParams.get("state");
-  const error = url.searchParams.get("error");
 
-  if (error || !code || !state) {
-    return Response.redirect(SITE + "?github=failed", 302);
+  if (url.searchParams.has("error") || !code || !state) {
+    return Response.redirect(`${SITE}?github=failed`, 302);
   }
 
-  const stateKey = "state:" + state;
-  const userId = await env.GITHUB_KV.get(stateKey);
+  const userId = await env.GITHUB_KV.get(`state:${state}`);
 
   if (!userId) {
-    return new Response("Invalid or expired GitHub authorization.", {
+    return new Response("Invalid or expired authorization request.", {
       status: 400
     });
   }
 
-  await env.GITHUB_KV.delete(stateKey);
+  await env.GITHUB_KV.delete(`state:${state}`);
 
   const tokenResponse = await fetch(
     "https://github.com/login/oauth/access_token",
@@ -104,227 +142,130 @@ async function githubCallback(request, env) {
   const tokenData = await tokenResponse.json();
 
   if (!tokenResponse.ok || !tokenData.access_token) {
-    return Response.redirect(SITE + "?github=failed", 302);
+    return Response.redirect(`${SITE}?github=failed`, 302);
   }
 
-  const profileResponse = await fetch("https://api.github.com/user", {
-    headers: {
-      Authorization: "Bearer " + tokenData.access_token,
-      Accept: "application/vnd.github+json",
-      "X-GitHub-Api-Version": "2026-03-10",
-      "User-Agent": "VOIDRYN-HOSTING"
-    }
-  });
+  const profileResponse = await githubFetch(
+    "https://api.github.com/user",
+    tokenData.access_token
+  );
 
   if (!profileResponse.ok) {
-    return Response.redirect(SITE + "?github=failed", 302);
+    return Response.redirect(`${SITE}?github=failed`, 302);
   }
 
   const profile = await profileResponse.json();
 
-  const saved = {
-    access_token: tokenData.access_token,
-    refresh_token: tokenData.refresh_token || null,
-    expires_at: Date.now() + (Number(tokenData.expires_in || 28800) * 1000),
-    refresh_expires_at: Date.now() +
-      (Number(tokenData.refresh_token_expires_in || 0) * 1000),
-    login: profile.login
-  };
+  await saveGithubToken(env, userId, tokenData, profile);
 
-  const encrypted = await encrypt(
-    JSON.stringify(saved),
-    env.GITHUB_ENCRYPTION_KEY
-  );
-
-  await env.GITHUB_KV.put("token:" + userId, encrypted);
-
-  return Response.redirect(SITE + "?github=connected", 302);
+  return Response.redirect(`${SITE}?github=connected`, 302);
 }
 
-async function getGithubToken(env, userId) {
-  const saved = await env.GITHUB_KV.get("token:" + userId);
+async function githubConnection(env, userId) {
+  const value = await env.GITHUB_KV.get(`github:${userId}`);
+  if (!value) return null;
 
-  if (!saved) return null;
-
-  let data = JSON.parse(
-    await decrypt(saved, env.GITHUB_ENCRYPTION_KEY)
+  return JSON.parse(
+    await decryptToken(value, env.GITHUB_ENCRYPTION_KEY)
   );
-
-  if (data.expires_at < Date.now() + 60000) {
-    if (!data.refresh_token) return null;
-
-    const response = await fetch(
-      "https://github.com/login/oauth/access_token",
-      {
-        method: "POST",
-        headers: {
-          Accept: "application/json",
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          client_id: env.GITHUB_CLIENT_ID,
-          client_secret: env.GITHUB_CLIENT_SECRET,
-          grant_type: "refresh_token",
-          refresh_token: data.refresh_token
-        })
-      }
-    );
-
-    const refreshed = await response.json();
-
-    if (!response.ok || !refreshed.access_token) return null;
-
-    data.access_token = refreshed.access_token;
-    data.refresh_token = refreshed.refresh_token || data.refresh_token;
-    data.expires_at = Date.now() +
-      (Number(refreshed.expires_in || 28800) * 1000);
-
-    const encrypted = await encrypt(
-      JSON.stringify(data),
-      env.GITHUB_ENCRYPTION_KEY
-    );
-
-    await env.GITHUB_KV.put("token:" + userId, encrypted);
-  }
-
-  return data;
 }
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    const path = url.pathname;
 
     if (request.method === "OPTIONS") {
-      return new Response(null, { headers: cors });
+      return new Response(null, { headers: CORS });
     }
 
-    if (url.pathname === "/github/callback" && request.method === "GET") {
-      try {
-        if (!env.GITHUB_KV || !env.GITHUB_CLIENT_ID ||
-            !env.GITHUB_CLIENT_SECRET || !env.GITHUB_ENCRYPTION_KEY) {
+    try {
+      if (path === "/github/callback" && request.method === "GET") {
+        if (
+          !env.GITHUB_KV ||
+          !env.GITHUB_CLIENT_ID ||
+          !env.GITHUB_CLIENT_SECRET ||
+          !env.GITHUB_ENCRYPTION_KEY
+        ) {
           return new Response("GitHub configuration missing.", {
             status: 503
           });
         }
 
         return await githubCallback(request, env);
-      } catch {
-        return new Response("GitHub connection failed.", { status: 500 });
       }
-    }
 
-    const send = json;
+      if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) {
+        return reply({ error: "Supabase configuration missing" }, 503);
+      }
 
-    if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) {
-      return send({ error: "Backend configuration missing" }, 503);
-    }
+      const user = await getUser(request, env);
 
-    const token = request.headers.get("Authorization");
+      if (!user) {
+        return reply({ error: "Login required" }, 401);
+      }
 
-    if (!token?.startsWith("Bearer ")) {
-      return send({ error: "Login required" }, 401);
-    }
+      const authorization = request.headers.get("Authorization");
+      const userId = user.id;
 
-    try {
-      const auth = await fetch(
-        `${env.SUPABASE_URL}/auth/v1/user`,
-        {
-          headers: {
-            apikey: env.SUPABASE_ANON_KEY,
-            Authorization: token
-          }
-        }
-      );
-
-      if (!auth.ok) return send({ error: "Invalid login" }, 401);
-
-      const user = await auth.json();
-
-      const apiHeaders = {
-        apikey: env.SUPABASE_ANON_KEY,
-        Authorization: token,
-        "Content-Type": "application/json"
-      };
-
-      const endpoint = `${env.SUPABASE_URL}/rest/v1/projects`;
-
-      // GitHub connection: return authorization URL.
-      if (url.pathname === "/api/github/connect" &&
-          request.method === "GET") {
-
+      if (path === "/api/github/connect" && request.method === "GET") {
         if (!env.GITHUB_KV || !env.GITHUB_CLIENT_ID) {
-          return send({ error: "GitHub configuration missing" }, 503);
+          return reply({ error: "GitHub configuration missing" }, 503);
         }
 
         const state = crypto.randomUUID();
 
         await env.GITHUB_KV.put(
-          "state:" + state,
-          user.id,
+          `state:${state}`,
+          userId,
           { expirationTtl: 600 }
         );
 
-        const authorize = new URL(
+        const authUrl = new URL(
           "https://github.com/login/oauth/authorize"
         );
 
-        authorize.searchParams.set("client_id", env.GITHUB_CLIENT_ID);
-        authorize.searchParams.set("redirect_uri", CALLBACK);
-        authorize.searchParams.set("state", state);
+        authUrl.searchParams.set("client_id", env.GITHUB_CLIENT_ID);
+        authUrl.searchParams.set("redirect_uri", CALLBACK);
+        authUrl.searchParams.set("state", state);
 
-        return send({ authorization_url: authorize.toString() });
-      }
-
-      // GitHub connection status.
-      if (url.pathname === "/api/github/status" &&
-          request.method === "GET") {
-
-        const saved = await env.GITHUB_KV.get("token:" + user.id);
-
-        if (!saved) return send({ connected: false });
-
-        const data = JSON.parse(
-          await decrypt(saved, env.GITHUB_ENCRYPTION_KEY)
-        );
-
-        return send({
-          connected: true,
-          username: data.login
+        return reply({
+          authorization_url: authUrl.toString()
         });
       }
 
-      // List repositories accessible to this GitHub App.
-      if (url.pathname === "/api/github/repos" &&
-          request.method === "GET") {
+      if (path === "/api/github/status" && request.method === "GET") {
+        const connection = await githubConnection(env, userId);
 
-        const data = await getGithubToken(env, user.id);
+        return reply({
+          connected: !!connection,
+          username: connection?.username || null
+        });
+      }
 
-        if (!data) {
-          return send({
-            error: "GitHub not connected or authorization expired."
-          }, 401);
+      if (path === "/api/github/repos" && request.method === "GET") {
+        const connection = await githubConnection(env, userId);
+
+        if (!connection) {
+          return reply({ error: "GitHub not connected" }, 401);
         }
 
-        const response = await fetch(
-          "https://api.github.com/user/repos?visibility=all&affiliation=owner,collaborator,organization_member&sort=updated&per_page=100",
-          {
-            headers: {
-              Authorization: "Bearer " + data.access_token,
-              Accept: "application/vnd.github+json",
-              "X-GitHub-Api-Version": "2026-03-10",
-              "User-Agent": "VOIDRYN-HOSTING"
-            }
-          }
+        const response = await githubFetch(
+          "https://api.github.com/user/repos?sort=updated&per_page=100",
+          connection.access_token
         );
 
-        const repos = await response.json();
+        const data = await response.json();
 
         if (!response.ok) {
-          return send({ error: "Could not load repositories." }, response.status);
+          return reply({
+            error: "GitHub repository request failed",
+            detail: data
+          }, response.status);
         }
 
-        return send({
-          repositories: repos.map(repo => ({
+        return reply({
+          repositories: data.map(repo => ({
             id: repo.id,
             name: repo.name,
             full_name: repo.full_name,
@@ -335,82 +276,84 @@ export default {
         });
       }
 
-      // Existing project management.
-      const projectRoute =
-        url.pathname === "/" ||
-        url.pathname === "/api/projects";
+      const projectsUrl = `${env.SUPABASE_URL}/rest/v1/projects`;
 
-      if (projectRoute && request.method === "GET") {
-        const result = await fetch(
-          `${endpoint}?select=*&order=created_at.desc`,
-          { headers: apiHeaders }
+      const headers = {
+        apikey: env.SUPABASE_ANON_KEY,
+        Authorization: authorization,
+        "Content-Type": "application/json"
+      };
+
+      if (path === "/api/projects" && request.method === "GET") {
+        const response = await fetch(
+          `${projectsUrl}?select=*&order=created_at.desc`,
+          { headers }
         );
 
-        return new Response(await result.text(), {
-          status: result.status,
+        return new Response(await response.text(), {
+          status: response.status,
           headers: {
-            ...cors,
+            ...CORS,
             "Content-Type": "application/json"
           }
         });
       }
 
-      if (projectRoute && request.method === "POST") {
+      if (path === "/api/projects" && request.method === "POST") {
         const body = await request.json();
 
         if (
           typeof body.name !== "string" ||
           !body.name.trim() ||
-          body.name.length > 80 ||
+          body.name.trim().length > 80 ||
           !["website", "python", "node", "telegram", "discord"].includes(body.type)
         ) {
-          return send({ error: "Invalid project details" }, 400);
+          return reply({ error: "Invalid project details" }, 400);
         }
 
-        const result = await fetch(endpoint, {
+        const response = await fetch(projectsUrl, {
           method: "POST",
           headers: {
-            ...apiHeaders,
+            ...headers,
             Prefer: "return=representation"
           },
           body: JSON.stringify({
-            user_id: user.id,
+            user_id: userId,
             name: body.name.trim(),
             type: body.type,
             repo_url: body.repo_url || null
           })
         });
 
-        return new Response(await result.text(), {
-          status: result.status,
+        return new Response(await response.text(), {
+          status: response.status,
           headers: {
-            ...cors,
+            ...CORS,
             "Content-Type": "application/json"
           }
         });
       }
 
-      if (projectRoute && request.method === "DELETE") {
+      if (path === "/api/projects" && request.method === "DELETE") {
         const id = url.searchParams.get("id");
 
-        if (!id) return send({ error: "Project ID required" }, 400);
+        if (!id) return reply({ error: "Project ID required" }, 400);
 
-        const result = await fetch(
-          `${endpoint}?id=eq.${encodeURIComponent(id)}`,
+        const response = await fetch(
+          `${projectsUrl}?id=eq.${encodeURIComponent(id)}`,
           {
             method: "DELETE",
-            headers: apiHeaders
+            headers
           }
         );
 
-        return send({ success: result.ok }, result.ok ? 200 : result.status);
+        return reply({ success: response.ok }, response.ok ? 200 : response.status);
       }
 
-      if (url.pathname === "/api/hosting/status" &&
-          request.method === "GET") {
-        return send({
+      if (path === "/api/hosting/status" && request.method === "GET") {
+        return reply({
           app: "VOIDRYN HOSTING",
-          authenticated: true,
+          status: "online",
           features: {
             project_management: true,
             github_connection: true,
@@ -423,10 +366,13 @@ export default {
         });
       }
 
-      return send({ error: "Route not found" }, 404);
+      return reply({ error: "Route not found", path }, 404);
 
-    } catch {
-      return send({ error: "Server error" }, 500);
+    } catch (error) {
+      return reply({
+        error: "Worker error",
+        detail: error.message
+      }, 500);
     }
   }
 };
