@@ -44,7 +44,7 @@ function setAuthStatus(text) {
   if (status) status.textContent = text;
 }
 
-// LOGIN SCREEN
+// LOGIN
 
 function showLogin() {
   message.style.display = "flex";
@@ -354,25 +354,29 @@ function showGithubSection() {
   checkGithubStatus();
 }
 
-// CONNECT GITHUB
+// CONNECT GITHUB - DEBUG VERSION
 
 async function connectGithub() {
   const button = document.getElementById("connectGithubBtn");
   const errorBox = document.getElementById("githubError");
 
   button.disabled = true;
-  errorBox.textContent = "Opening GitHub authorization...";
+  errorBox.textContent = "Contacting GitHub server...";
 
   try {
     const result = await workerRequest("/api/github/connect");
 
     if (!result.authorization_url) {
-      throw new Error("Authorization URL missing.");
+      errorBox.textContent =
+        "Worker response: " + JSON.stringify(result);
+      button.disabled = false;
+      return;
     }
 
     window.location.assign(result.authorization_url);
+
   } catch (error) {
-    errorBox.textContent = error.message;
+    errorBox.textContent = "Error: " + error.message;
     button.disabled = false;
   }
 }
